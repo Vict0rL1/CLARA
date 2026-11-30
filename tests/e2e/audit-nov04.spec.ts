@@ -162,6 +162,11 @@ test('F2 · cada fila del comparador dice su propia cobertura: el mínimo los 30
 
 test('F2 · cero días exactos: Proyección, Análisis, Plan ante faltante, Escenarios y «¿Me alcanza?» lo dicen sin afirmar «hasta hoy»', async ({ page }) => {
   await seedAt(page, zeroDays(), TODAY, 20_000)
+  // Inicio no dibuja un aviso por cada uno de los 9 008 ingresos de hoy: los primeros y uno que lleva al calendario
+  // (antes eran 81 000 elementos y esta espera se acercaba a los 20 s).
+  await expect(page.getByTestId('more-incomes')).toContainText('ingresos más esperan que los marques como recibidos')
+  expect(await page.locator('#main .alert').count()).toBeLessThan(10)
+  expect(await page.locator('#main *').count()).toBeLessThan(2000)
   await go(page, '/plan/proyeccion')
   expect(await page.locator('#main').innerText()).not.toMatch(SCREEN_FAILED)
   await expect(page.getByRole('status').filter({ hasText: 'Sin cifra desde hoy' })).toBeVisible()
