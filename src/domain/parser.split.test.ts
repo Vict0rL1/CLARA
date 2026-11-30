@@ -89,3 +89,76 @@ describe('diccionario (G4): helados y transferencias a ahorros', () => {
     expect(entryToDraft(entry!)).toBeNull()
   })
 })
+
+/**
+ * Lo que escribe un dictado (o una persona con prisa): comas detrás de las palabras y precios dichos con palabras. Antes
+ * «Café, 4,50 y Uber, 18» era UN movimiento (cada trozo necesitaba un número) y «café cuatro cincuenta» valía 54,00.
+ */
+describe('dictado: comas tras las palabras y precios en palabras', () => {
+  const rows = (text: string, currency = 'CAD', language: ParseContext['language'] = 'es') =>
+    parseText(text, { ...ctx(currency, language), today: '2026-11-25' }).map((e) => [e.amountMinor, e.date, e.description])
+
+  it('«Café, 4,50 y Uber, 18 ayer.» son dos movimientos: cada palabra suelta va con el importe que la sigue', () => {
+    expect(rows('Café, 4,50 y Uber, 18 ayer.')).toEqual([
+      [450, '2026-11-25', 'Café'],
+      [1800, '2026-11-24', 'Uber'],
+    ])
+    // Lo de antes no cambia.
+    expect(rows('café 4,50 y uber 18 ayer')).toEqual([
+      [450, '2026-11-25', 'café'],
+      [1800, '2026-11-24', 'uber'],
+    ])
+  })
+
+  it('un trozo sin importe se une al siguiente con su conector, o al anterior si es el último', () => {
+    expect(rows('café 25, pan y leche 30')).toEqual([
+      [2500, '2026-11-25', 'café'],
+      [3000, '2026-11-25', 'pan y leche'],
+    ])
+    expect(rows('uber 18, propina').map((r) => r[0])).toEqual([1800])
+  })
+
+  it('con un solo importe la línea no se parte (igual que antes)', () => {
+    expect(rows('un café, uber 18').map((r) => r[0])).toEqual([1800])
+    expect(rows('dos cafés y pan 8').map((r) => r[0])).toEqual([800])
+  })
+
+  it('precios en palabras: unidades y luego decenas son centavos; «cincuenta y cuatro» sigue siendo 54', () => {
+    expect(rows('Café cuatro cincuenta y Uber dieciocho ayer.')).toEqual([
+      [450, '2026-11-25', 'Café'],
+      [1800, '2026-11-24', 'Uber'],
+    ])
+    expect(rows('café cuatro con cincuenta').map((r) => r[0])).toEqual([450])
+    expect(rows('café cuatro cincuenta y cinco').map((r) => r[0])).toEqual([455])
+    expect(rows('cincuenta y cuatro de pan').map((r) => r[0])).toEqual([5400])
+    expect(rows('taxi cuatro coma cinco').map((r) => r[0])).toEqual([450])
+    expect(rows('taxi cuatro punto cero cinco').map((r) => r[0])).toEqual([405])
+    expect(rows('quatro e cinquenta de café', 'BRL', 'pt').map((r) => r[0])).toEqual([450])
+    expect(rows('quatre cinquante café', 'EUR', 'fr').map((r) => r[0])).toEqual([450])
+    expect(rows('four fifty coffee', 'CAD', 'en').map((r) => r[0])).toEqual([450])
+  })
+
+  it('un artículo suelto no es el importe si hay otro número: «un café cuatro cincuenta» = 4,50', () => {
+    expect(rows('un café cuatro cincuenta').map((r) => r[0])).toEqual([450])
+    expect(rows('one coffee four fifty', 'CAD', 'en').map((r) => r[0])).toEqual([450])
+    // Sin otro número, el artículo sigue contando (como antes).
+    expect(rows('one coffee', 'CAD', 'en').map((r) => r[0])).toEqual([100])
+  })
+
+  it('en una moneda sin decimales no se leen centavos', () => {
+    expect(rows('cuatro con cincuenta', 'JPY').map((r) => r[0])).toEqual([4])
+  })
+
+  it('lo que ya se leía bien sigue igual: «café con Ana» no tiene importe y los números grandes no cambian', () => {
+    expect(rows('café con Ana').map((r) => r[0])).toEqual([null])
+    expect(rows('dos mil quinientos de renta').map((r) => r[0])).toEqual([250000])
+    expect(rows('one hundred and fifty rent', 'CAD', 'en').map((r) => r[0])).toEqual([15000])
+    expect(rows('veinticinco de café').map((r) => r[0])).toEqual([2500])
+  })
+
+  it('countEntries cuenta igual que parseText', () => {
+    expect(countEntries('Café, 4,50 y Uber, 18 ayer.')).toBe(2)
+    expect(countEntries('café cuatro cincuenta y uber dieciocho')).toBe(2)
+    expect(countEntries('cincuenta y cuatro de pan')).toBe(1)
+  })
+})

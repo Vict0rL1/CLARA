@@ -229,37 +229,148 @@ function findAmount(text: string, digits: number): AmountMatch | null {
   return first
 }
 
-/** Números en palabras: «veinticinco», «twenty five», «dos mil quinientos», «cinquante» (con su moneda: «EUR ten»). */
-function findWordAmount(text: string, digits: number): AmountMatch | null {
-  const words = [...text.matchAll(/\S+/g)]
+/** Conectores que dicen «y los centavos son…»: «cuatro con cincuenta» = 4,50 (es; «com» en pt). */
+const CENTS_CONNECTORS = new Set(['con', 'com'])
+/** Coma o punto decimal dichos con palabras: «cuatro coma cincuenta», «four point five» (= 4,50). */
+const POINT_CONNECTORS = new Set(['coma', 'punto', 'point', 'virgula', 'virgule'])
+/** Un artículo suelto («un café», «one coffee») no es el importe si después hay otro número en palabras. */
+const ARTICLE_WORDS = new Set(['un', 'una', 'um', 'uma', 'one'])
+
+/** ¿Dos números pequeños seguidos forman un número entero? Solo decenas + unidades: «cincuenta y cuatro», «twenty five». */
+const composes = (tens: number, units: number) => tens >= 20 && tens % 10 === 0 && units >= 1 && units <= 9
+
+interface WordRun {
+  value: number
+  /** Centavos dichos con palabras (0–99), escalados a los decimales de la moneda al final. */
+  cents: number | null
+  start: number
+  end: number
+  /** Solo un artículo («un», «one»): cuenta únicamente si no hay otro número. */
+  articleOnly: boolean
+}
+
+/** Las palabras normalizadas del texto, con su posición; «y/and/e/et» quedan como conectores vacíos. */
+function wordTokens(text: string) {
+  return [...text.matchAll(/\S+/g)].map((m) => ({ norm: normalizeText(m[0]).replace(/[.,;:!?]+$/, ''), start: m.index!, end: m.index! + m[0].length }))
+}
+
+/**
+ * Lee un número en palabras desde `i`. Precios dichos como se dicen: «cuatro cincuenta», «quatro e cinquenta»,
+ * «quatre cinquante», «four fifty», «cuatro con cincuenta» y «cuatro coma cincuenta» son 4,50 (unidades seguidas de
+ * decenas no forman un entero, así que lo segundo son los centavos); «cincuenta y cuatro» sigue siendo 54. Con una
+ * moneda sin decimales no se leen centavos: el número termina antes.
+ */
+function readWordRun(words: ReturnType<typeof wordTokens>, i: number, digits: number): WordRun | null {
   let total = 0
   let current = 0
-  let start = -1
-  let end = -1
-  let seen = false
-  for (let i = 0; i < words.length; i++) {
-    const w = normalizeText(words[i]![0]).replace(/^(y|and|e|et)$/, '')
-    if (w === '') continue
-    const v = NUMBER_WORDS[w]
-    if (v === undefined) {
-      if (seen) break
+  // Último número pequeño (< 100) sumado al grupo actual; 0 tras «cien», «mil»…
+  let lastSmall = 0
+  let cents: number | null = null
+  let first = -1
+  let last = -1
+  let count = 0
+  const small = (k: number) => {
+    const v = NUMBER_WORDS[words[k]?.norm ?? '']
+    return v !== undefined && v < 100 ? v : undefined
+  }
+  let k = i
+  for (; k < words.length; k++) {
+    const w = words[k]!.norm
+    if (/^(y|and|e|et)$/.test(w)) {
+      if (first < 0) continue
+      // Un conector solo sigue el número si detrás viene otro número.
+      if (NUMBER_WORDS[words[k + 1]?.norm ?? ''] === undefined) break
       continue
     }
-    if (!seen) start = i
-    seen = true
-    end = i
-    if (v === 100) current = current === 0 ? 100 : current * 100
-    else if (v >= 1000) {
+    if (first >= 0 && digits > 0 && (CENTS_CONNECTORS.has(w) || POINT_CONNECTORS.has(w))) {
+      const a = small(k + 1)
+      if (a === undefined) break
+      if (CENTS_CONNECTORS.has(w) || a >= 10) {
+        // «con cincuenta», «coma cincuenta»: el número que sigue son los centavos (y «cincuenta y cinco» = 55).
+        let c = a
+        let end = k + 1
+        const nextIdx = /^(y|and|e|et)$/.test(words[k + 2]?.norm ?? '') ? k + 3 : k + 2
+        const b = small(nextIdx)
+        if (b !== undefined && composes(a, b)) {
+          c = a + b
+          end = nextIdx
+        }
+        cents = c
+        last = end
+      } else {
+        // «punto cinco» = ,50; «punto cero cinco» = ,05: cifras sueltas.
+        const b = a < 10 ? small(k + 2) : undefined
+        cents = b !== undefined && b < 10 ? a * 10 + b : a * 10
+        last = b !== undefined && b < 10 ? k + 2 : k + 1
+      }
+      break
+    }
+    const v = NUMBER_WORDS[w]
+    if (v === undefined) break
+    if (first < 0) first = k
+    if (v < 100 && lastSmall > 0 && !composes(lastSmall, v)) {
+      // Dos números pequeños que no forman un entero: «cuatro cincuenta». Con decenas o más, son los centavos.
+      if (digits > 0 && v >= 10) {
+        let c = v
+        let end = k
+        const nextIdx = /^(y|and|e|et)$/.test(words[k + 1]?.norm ?? '') ? k + 2 : k + 1
+        const b = small(nextIdx)
+        if (b !== undefined && composes(v, b)) {
+          c = v + b
+          end = nextIdx
+        }
+        cents = c
+        last = end
+      }
+      break
+    }
+    last = k
+    count++
+    if (v === 100) {
+      current = current === 0 ? 100 : current * 100
+      lastSmall = 0
+    } else if (v >= 1000) {
       total += (current === 0 ? 1 : current) * v
       current = 0
-    } else current += v
+      lastSmall = 0
+    } else {
+      current += v
+      lastSmall = v
+    }
   }
-  if (!seen) return null
+  if (first < 0) return null
   total += current
-  if (total === 0) return null
-  const charStart = words[start]!.index!
-  const charEnd = words[end]!.index! + words[end]![0].length
-  return withMarks(text, total * 10 ** digits, charStart, charEnd, 'amountWords')
+  if (total === 0 && !cents) return null
+  return { value: total, cents, start: words[first]!.start, end: words[last]!.end, articleOnly: count === 1 && cents === null && ARTICLE_WORDS.has(words[first]!.norm) }
+}
+
+/** Todos los números en palabras del texto, en orden. */
+function wordRuns(text: string, digits: number): WordRun[] {
+  const words = wordTokens(text)
+  const runs: WordRun[] = []
+  for (let i = 0; i < words.length; i++) {
+    if (NUMBER_WORDS[words[i]!.norm] === undefined) continue
+    const run = readWordRun(words, i, digits)
+    if (!run) continue
+    runs.push(run)
+    // Seguir después del número leído.
+    while (i + 1 < words.length && words[i + 1]!.start < run.end) i++
+  }
+  return runs
+}
+
+/**
+ * Números en palabras: «veinticinco», «twenty five», «dos mil quinientos», «cinquante» (con su moneda: «EUR ten»), y
+ * precios con centavos dichos como se dicen («cuatro cincuenta», «cuatro con cincuenta» = 4,50). Un artículo suelto
+ * («un café cuatro cincuenta») no es el importe si hay otro número.
+ */
+function findWordAmount(text: string, digits: number): AmountMatch | null {
+  const runs = wordRuns(text, digits)
+  const run = runs.find((r) => !r.articleOnly) ?? runs[0]
+  if (!run) return null
+  const minor = run.value * 10 ** digits + (run.cents !== null && digits >= 2 ? run.cents * 10 ** (digits - 2) : 0)
+  if (minor === 0) return null
+  return withMarks(text, minor, run.start, run.end, 'amountWords')
 }
 
 /**
@@ -388,25 +499,75 @@ export function significantWords(norm: string): string[] {
 
 /* ---------- Entrada ---------- */
 
-/** Todas las entradas del texto, sin el tope (para avisar de cuántas quedaron fuera). */
-function splitAllEntries(text: string): string[] {
-  const lines = text.split(/\r?\n|;/).map((l) => l.trim()).filter(Boolean)
-  const out: string[] = []
-  for (const line of lines) {
-    // Divide por «,» o conectores solo si cada parte tiene un número: «café 25 y uber 80».
-    // Una coma entre dos dígitos («1,450», «3,50») forma parte del importe y no separa (F2).
-    const parts = line.split(/\s*(?:(?<!\d),|,(?!\d))\s*|\s+(?:y|and|e|et|\+)\s+/i)
-    if (parts.length > 1 && parts.every((p) => /\d/.test(p) || /\b(cien|mil|hundred|thousand|cem|cent|mille)\b/i.test(p))) out.push(...parts.map((p) => p.trim()).filter(Boolean))
-    else out.push(line)
+/** «,» o un conector («y», «and», «e», «et», «+») entre movimientos. Una coma entre dos dígitos no separa (F2). */
+const SEPARATOR = /\s*(?:(?<!\d),|,(?!\d))\s*|\s+(?:y|and|e|et|\+)\s+/giu
+const BIG_NUMBER_WORD = /\b(cien|mil|hundred|thousand|cem|cent|mille)\b/i
+
+/** La última y la primera palabra de dos trozos son números en palabras: «cincuenta y cinco», «quatro e cinquenta». */
+function joinsNumberWords(before: string, after: string): boolean {
+  const lastWord = normalizeText(before.trim().split(/\s+/).pop() ?? '')
+  const firstWord = normalizeText(after.trim().split(/\s+/)[0] ?? '')
+  return NUMBER_WORDS[lastWord] !== undefined && NUMBER_WORDS[firstWord] !== undefined
+}
+
+/**
+ * Una línea → sus movimientos. Se parte por «,» o conectores cuando al menos dos trozos tienen importe: «café 25 y
+ * uber 80». Un trozo sin importe va con el siguiente que lo tiene («Café, 4,50 y Uber, 18» → «Café 4,50» y «Uber 18»,
+ * como lo escribe el dictado) o, si es el último, con el anterior. Un importe en palabras cuenta como importe solo si
+ * la línea no trae cifras («café cuatro cincuenta y uber dieciocho»): con cifras, «dos cafés y pan 8» sigue siendo un
+ * movimiento de 8. Un conector entre dos números en palabras no separa: «cincuenta y cinco» es un solo número.
+ */
+function splitLine(line: string, digits: number): string[] {
+  const parts: { text: string; sep: string }[] = []
+  let at = 0
+  let sep = ''
+  for (const m of line.matchAll(SEPARATOR)) {
+    const text = line.slice(at, m.index)
+    const rest = line.slice(m.index! + m[0].length)
+    if (joinsNumberWords(text, rest)) continue
+    parts.push({ text, sep })
+    sep = m[0]
+    at = m.index! + m[0].length
   }
-  return out
+  parts.push({ text: line.slice(at), sep })
+  if (parts.length < 2) return [line]
+  const lineHasDigits = /\d/.test(line)
+  const hasAmount = (p: string) => /\d/.test(p) || BIG_NUMBER_WORD.test(p) || (!lineHasDigits && wordRuns(p, digits).some((r) => !r.articleOnly))
+  const withAmount = parts.map((p) => hasAmount(p.text))
+  if (withAmount.filter(Boolean).length < 2) return [line]
+  // Un conector se conserva al unir («pan y leche 30»); una coma pasa a ser un espacio.
+  const glue = (s: string) => (s.includes(',') ? ' ' : s)
+  const groups: string[] = []
+  let pending = ''
+  parts.forEach((p, i) => {
+    const text = p.text.trim()
+    if (!text) return
+    if (withAmount[i]) {
+      groups.push(pending ? pending + glue(p.sep) + text : text)
+      pending = ''
+    } else if (withAmount.slice(i + 1).some(Boolean)) {
+      pending = pending ? pending + glue(p.sep) + text : text
+    } else {
+      groups[groups.length - 1] += glue(p.sep) + text
+    }
+  })
+  return groups
 }
 
-function splitEntries(text: string): string[] {
-  return splitAllEntries(text).slice(0, MAX_PARSER_LINES)
+/** Todas las entradas del texto, sin el tope (para avisar de cuántas quedaron fuera). */
+function splitAllEntries(text: string, digits = 2): string[] {
+  const lines = text.split(/\r?\n|;/).map((l) => l.trim()).filter(Boolean)
+  return lines.flatMap((line) => splitLine(line, digits))
 }
 
-/** Cuántas entradas hay en el texto (puede superar `MAX_PARSER_LINES`; `parseText` analiza las primeras). */
+function splitEntries(text: string, digits: number): string[] {
+  return splitAllEntries(text, digits).slice(0, MAX_PARSER_LINES)
+}
+
+/**
+ * Cuántas entradas hay en el texto (puede superar `MAX_PARSER_LINES`; `parseText` analiza las primeras). Los decimales
+ * de la moneda no cambian dónde se parte una línea, solo cómo se leen los centavos.
+ */
 export function countEntries(text: string): number {
   return splitAllEntries(text).length
 }
@@ -512,7 +673,7 @@ export function parseEntry(raw: string, ctx: ParseContext): ParsedEntry {
 
 /** Texto libre → entradas (máximo 200). */
 export function parseText(text: string, ctx: ParseContext): ParsedEntry[] {
-  return splitEntries(text).map((e) => parseEntry(e, ctx))
+  return splitEntries(text, currencyDigits(ctx.currency)).map((e) => parseEntry(e, ctx))
 }
 
 /** Convierte una entrada confirmada en un borrador de movimiento (sin id ni cuenta: los pone el formulario). */
