@@ -158,7 +158,7 @@ cd ../..
 ```
 
 Debe terminar con «Executed 13 tests, with 0 failures» (la cola de capturas, también con dos escrituras a la vez, y el
-archivo de datos). Si algo falla,
+archivo de datos; 15 desde la Fase 4). Si algo falla,
 copia la salida tal cual.
 
 ### 2. Compilar e instalar
@@ -256,6 +256,158 @@ API está en `docs/BOC-VALET.md`. Las cifras dependen de la tasa del día: compr
 Si en la 41 o la 44 Clara dice que no pudo conectar aunque haya conexión, apúntalo: dentro de la app la petición la
 hace el WebView (origen `capacitor://localhost`); el banco responde `Access-Control-Allow-Origin: *`, pero eso solo se
 ha comprobado con `curl`, no en el iPhone.
+
+## Fase 4: pagos sin Apple Pay y registrar en un toque
+
+Rama `feat/ios-fase-4`. Tres cosas nuevas, todas **escritas y sin compilar**:
+
+- **«Registrar desde texto en Clara»:** una automatización de Atajos con el disparador «Mensaje» le pasa el SMS de
+  aviso de tu banco. Clara lo lee al abrirse. Mientras no conozca el formato de tu banco (hace falta que me pases
+  ejemplos reales), cada aviso queda en Pendientes › Por revisar como **propuesta**: no cuenta hasta que la registres,
+  con su texto y un importe sugerido si el texto trae uno solo con su moneda. El texto se borra en cuanto registras,
+  descartas o confirmas el pago (ni el historial ni la papelera lo guardan).
+- **«Nuevo gasto en Clara»:** abre el formulario de un gasto. Para el botón de Acción, «Tocar atrás» y Siri. No guarda
+  nada hasta que tocas Guardar.
+- **Control «Nuevo gasto»** para el Centro de control y la pantalla bloqueada: opcional y aparte, porque hay que crear
+  una extensión en Xcode (abajo). No lo hagas hasta que la app compile y funcione.
+
+> **Estado: escrito, sin compilar.** Lo web está probado en el navegador con un iPhone simulado. Los nombres de los
+> menús de Atajos y de Ajustes de iOS no se pudieron comprobar desde aquí (support.apple.com no es accesible desde este
+> entorno): apunta los que veas.
+
+### 1. Probar el Swift sin el iPhone
+
+```bash
+git checkout feat/ios-fase-4
+git pull
+cd ios/ClaraNativeTests
+swift test
+cd ../..
+```
+
+Debe terminar con «Executed 15 tests, with 0 failures» (dos nuevas: una línea con solo el texto del aviso y el recorte
+a 2 000 caracteres sin partir un emoji).
+
+### 2. Compilar e instalar
+
+```bash
+npm ci
+npm run ios:sync
+npm run ios:open
+```
+
+y ▶ en Xcode. Xcode puede avisar de que `openAppWhenRun` está obsoleto en iOS 26: es un aviso, no un error (en iOS 18,
+el mínimo de Clara, todavía no existe lo que lo sustituye).
+
+### 3. Qué mirar
+
+| # | Qué | Cómo | ¿Bien? |
+|---|---|---|---|
+| 46 | Las pruebas Swift | La salida del paso 1 | |
+| 47 | La acción existe | En Atajos, busca «Registrar desde texto en Clara» y «Nuevo gasto en Clara» (también en inglés si el iPhone está en inglés) | |
+| 48 | Un aviso a mano | En Atajos, crea un atajo con «Registrar desde texto en Clara» y el texto `prueba compra $4.25`; ejecútalo: dice «Clara: aviso anotado para revisar». Abre Clara: Pendientes › Por revisar › «Aviso del banco», con el texto y 4,25 $ sugeridos. No cuenta hasta «Registrar» | |
+| 49 | Un SMS de prueba | Atajos › Automatización › nueva › «Mensaje»: remitente, tú mismo (o quien te lo envíe); «El mensaje contiene»: `prueba`; ejecutar sin confirmar; acción «Registrar desde texto en Clara» con el mensaje recibido. Envíate `prueba compra $4.25`: al abrir Clara está como en la 48. Apunta qué variable ofrece Atajos para el texto del mensaje | |
+| 50 | Un aviso real de tu banco | Lo mismo con el remitente de tu banco y una palabra de sus avisos de compra. Cuando llegue uno, cópialo **tapando los números de tarjeta** y pásamelo: con 3–6 ejemplos escribo el formato de tu banco y esos avisos entrarán «Por revisar» como un pago de Apple Pay | |
+| 51 | Probar un aviso | Ajustes › Captura automática › «Probar un aviso»: pega un aviso y toca «Ver qué entiende Clara». Dice qué haría; no guarda nada | |
+| 52 | El texto se va | Registra la propuesta de la 48: el movimiento ya no enseña el texto del aviso | |
+| 53 | Nuevo gasto (app cerrada) | Cierra Clara a la fuerza. En Atajos ejecuta «Nuevo gasto en Clara»: Clara se abre en «Nuevo movimiento» | |
+| 54 | Nuevo gasto (app abierta) | Con Clara en Inicio, desliza para ir a Atajos y ejecútalo otra vez: vuelve a Clara en el formulario | |
+| 55 | Tocar atrás y Siri | Ajustes › Accesibilidad › Tocar › Tocar atrás › Doble toque › «Nuevo gasto en Clara»; da dos toques en la espalda del iPhone. Y «Oye Siri, nuevo gasto en Clara». Si tu iPhone tiene botón de Acción: Ajustes › Botón de Acción › Atajo | |
+| 56 | Notificaciones de una app (iOS 27) | Mira si Atajos › Automatización ofrece un disparador para las notificaciones de una app (p. ej. la de tu banco). Si existe, apunta qué datos de la notificación pasa (título, texto) y prueba la acción con el texto: debería comportarse como la 49 | |
+
+### 4. Control «Nuevo gasto» (opcional, cuando todo lo anterior funcione)
+
+Los controles del Centro de control viven en una **extensión de widgets**, que se crea en Xcode (Apple no ofrece otra
+forma). Con la cuenta gratuita, la extensión gasta uno de los 10 identificadores de cada 7 días. Los widgets de la
+Fase 6 irán en esta misma extensión.
+
+1. En Xcode: File › New › Target… › iOS › **Widget Extension** › Next.
+2. Product Name: `ClaraWidgets`. Team: tu Personal Team. Marca **Include Control**; desmarca «Include Live Activity» y
+   «Include Configuration App Intent». Finish. Si pregunta por activar el esquema nuevo, elige no activarlo (sigue con
+   «App»).
+3. A la izquierda, en la carpeta `ClaraWidgets` nueva: borra los `.swift` que creó Xcode (clic derecho › Delete › Move
+   to Trash).
+4. Arrastra desde Finder a esa carpeta los tres archivos de `ios/ClaraWidgetsSources/` (`ClaraWidgetsBundle.swift`,
+   `NewExpenseControl.swift` y `Localizable.xcstrings`). En el cuadro que sale: **sin** marcar «Copy items if needed» y,
+   en «Add to targets», solo `ClaraWidgets`.
+5. Selecciona `App/ClaraOpenIntent.swift`. En el panel derecho (icono de documento), «Target Membership»: marca
+   `ClaraWidgets` **además** de `App`. Apple lo exige para que el control abra la app.
+6. Selecciona el proyecto › target `ClaraWidgets` › General › Minimum Deployments: **iOS 18.0**. En «Signing &
+   Capabilities», el mismo Team que la app.
+7. ▶ con el esquema «App».
+
+| # | Qué | Cómo | ¿Bien? |
+|---|---|---|---|
+| 57 | El control | Centro de control › mantén pulsado › «Añadir un control» › busca Clara › «Nuevo gasto». Tócalo: Clara se abre en el formulario. Prueba también en la pantalla bloqueada (personalizarla › controles) y, si lo tienes, en el botón de Acción (Ajustes › Botón de Acción › Control) | |
+
+Si Xcode da errores al compilar la extensión, copia el texto del error tal cual. La app no depende de la extensión:
+si quieres seguir sin ella, borra el target `ClaraWidgets` (proyecto › target › «−»).
+
+## Fase 5: voz, recibos e IA en el iPhone
+
+Rama `feat/ios-fase-5`. Tres cosas nuevas en el asistente, todas **escritas y sin compilar**:
+
+- **Dictado en el iPhone:** «Dictar» usa el reconocimiento de voz de iOS **en el teléfono**: el audio no sale del
+  iPhone. Lo dictado aparece mientras hablas y, al tocar «Detener», Clara lo analiza y propone. Nada se registra
+  hasta que tocas «Registrar». Si tu iPhone no puede dictar el idioma de Clara sin conexión, Clara no ofrece el botón
+  y dice por qué. No usa el dictado de la web, que puede enviar el audio a un servicio.
+- **Recibos con Vision:** la foto de un recibo se lee en el iPhone. «Escanear recibos» abre la cámara de documentos
+  de iOS y lee hasta 5 recibos seguidos; cada uno es una línea para revisar, con su foto.
+- **IA del iPhone (opcional):** si tu iPhone tiene Apple Intelligence (iOS 26 o posterior en un modelo compatible),
+  Ajustes › Asistente ofrece «Usar la IA de este iPhone en el asistente», **apagada al empezar**. Encendida, la IA
+  propone primero con texto desordenado y en recibos difíciles, con la etiqueta «Sugerido por IA en tu iPhone».
+  Corre en el teléfono y no envía nada. Lo que propone se comprueba: cada línea tiene que citar tu texto y el importe
+  lo lee el analizador de siempre. Si falla, tarda más de 20 s o propone menos movimientos que el analizador de
+  siempre, se usa este y se dice.
+
+> **Estado: escrito, sin compilar.** Lo web está probado en el navegador con un iPhone simulado que responde lo que
+> la prueba le dice. Cómo dicta, lee o responde un iPhone de verdad solo lo sabremos con tus comprobaciones.
+
+### 1. Probar el Swift sin el iPhone
+
+```bash
+git checkout feat/ios-fase-5
+git pull
+cd ios/ClaraNativeTests
+swift test
+cd ../..
+```
+
+Debe seguir diciendo «Executed 15 tests, with 0 failures»: Speech, Vision y la IA solo funcionan en un iPhone, así
+que esta fase no añade pruebas Swift.
+
+### 2. Compilar e instalar
+
+```bash
+npm ci
+npm run ios:sync
+npm run ios:open
+```
+
+y ▶ en Xcode.
+
+**Si Xcode da errores en `ClaraAIPlugin.swift`** (la IA usa el framework Foundation Models, que es nuevo): proyecto
+› target «App» › Build Settings › busca «Active Compilation Conditions» › en Debug y en Release añade `CLARA_NO_AI`.
+La app compila sin la IA y Ajustes dice que no está disponible. Copia el error tal cual y me lo pasas.
+
+### 3. Qué mirar
+
+| # | Qué | Cómo | ¿Bien? |
+|---|---|---|---|
+| 58 | Las pruebas Swift | La salida del paso 1: 15 pruebas, 0 fallos | |
+| 59 | Qué hay en tu iPhone | Ajustes › Asistente › «En este iPhone». Apunta lo que dice de Dictado, Fotos de recibos, Cámara de documentos e IA | |
+| 60 | Permisos del dictado | Asistente › «Dictar»: iOS pide permiso para el reconocimiento de voz y el micrófono, con el texto de Clara en tu idioma. Acepta los dos | |
+| 61 | **Dictar dos gastos** | Toca «Dictar» y di «café cuatro coma cincuenta y uber dieciocho ayer». El texto aparece mientras hablas; debería quedar «café 4,50 y uber 18 ayer». Toca «Detener»: dos propuestas, 4,50 y 18,00, la segunda con la fecha de ayer. Nada se registra hasta «Registrar». Apunta el texto exacto que escribió el dictado (sobre todo si escribe los números con letras) y prueba también «cuatro cincuenta» sin «coma» | |
+| 62 | Dictado sin conexión | Activa el modo avión y repite la 61: debe funcionar igual (el audio no sale del iPhone). Si Clara dice que no puede dictar sin conexión, apunta el mensaje | |
+| 63 | Sin permiso | Ajustes del iPhone › Clara › apaga el micrófono. En el asistente ya no hay botón «Dictar» y Clara dice dónde dar el permiso. Vuelve a encenderlo | |
+| 64 | **La foto de un recibo real** | Asistente › «Foto de un recibo» › foto de un recibo de verdad: propone el total, la fecha y el comercio. Apunta si alguno sale mal | |
+| 65 | Escanear recibos | «Escanear recibos» (permiso de la cámara la primera vez): escanea 2 o 3 recibos seguidos y toca «Guardar» en la cámara. Una línea por recibo, con su foto. Si escaneas 6, Clara avisa de que 1 quedó fuera | |
+| 66 | Recibo en otra moneda | Un recibo en dólares estadounidenses o euros: la línea queda bloqueada con la moneda escrita, como siempre. Nunca se convierte sola | |
+| 67 | Encender la IA | Solo si la 59 dice «disponible»: Ajustes › Asistente › «Usar la IA de este iPhone en el asistente». Si no está disponible, apunta el motivo que da | |
+| 68 | La IA con texto desordenado | Con la IA encendida, escribe o dicta «pues el café de esta mañana fueron 4,50 y luego el uber de ayer 18» y analiza. Dos propuestas con la etiqueta «Sugerido por IA en tu iPhone» y la nota de arriba. Apunta cuánto tarda | |
+| 69 | La IA sin conexión | Modo avión y repite la 68: debe funcionar igual | |
+| 70 | La IA en un recibo difícil | Con la IA encendida, la foto de un recibo sin la palabra «TOTAL» (o arrugado): si la IA propone el total, la línea dice de qué línea del recibo lo sacó. Compruébalo | |
+| 71 | Otro idioma | Ajustes › Formato › Idioma › English: «Dictar» (ahora «Dictate») y una foto funcionan en inglés. Vuelve al español | |
 
 ## Tus datos reales
 

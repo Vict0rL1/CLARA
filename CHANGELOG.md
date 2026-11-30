@@ -8,6 +8,25 @@ Todos los cambios importantes de Clara se anotan aquí. El formato sigue
 
 ### Novedades
 
+- **Voz, recibos e IA en el iPhone** (Fase 5 nativa; decisiones 187–190, `docs/IOS-NATIVE.md` › «Fase 5»): en la app,
+  «Dictar» usa el reconocimiento de voz del iPhone en el teléfono (el audio no sale de él) y, al parar, el asistente
+  propone; nada se registra sin «Registrar». La foto de un recibo se lee con Vision y «Escanear recibos» abre la
+  cámara de documentos para hasta 5 recibos seguidos, una línea por recibo. Con Apple Intelligence (iOS 26), Ajustes ›
+  Asistente ofrece «Usar la IA de este iPhone», apagada al empezar: propone con la etiqueta «Sugerido por IA en tu
+  iPhone», cada línea cita tu texto, el importe lo lee el analizador de siempre y, si la IA falla o propone menos, se
+  usa este. Ajustes › Asistente dice lo que hay de verdad en ese iPhone. **Probado en navegador con un iPhone simulado;
+  el Swift, sin compilar ni probar en un iPhone.**
+
+- **Avisos del banco por SMS y «Nuevo gasto» en un toque** (Fase 4 nativa; decisiones 183–186, `docs/IOS-NATIVE.md` ›
+  «Fase 4»): la acción «Registrar desde texto en Clara» recibe el SMS de aviso del banco desde una automatización de
+  Atajos. Mientras Clara no conozca el formato de un banco (hacen falta ejemplos reales), cada aviso queda en «Por
+  revisar» como propuesta que no cuenta, con su texto y, si trae un único importe con su moneda, ese importe sugerido.
+  El texto del aviso se borra al registrarlo, confirmarlo o descartarlo: el historial y la papelera ya no lo guardan.
+  Ajustes › Captura automática explica la automatización y ofrece «Probar un aviso» (no guarda nada). «Nuevo gasto en
+  Clara» abre el formulario desde el botón de Acción, Tocar atrás o Siri; el control para el Centro de control queda
+  listo para añadirlo en Xcode. iOS 27 no tiene una API pública para leer las notificaciones de otras apps.
+  **Probado en navegador con un iPhone simulado; el Swift, sin compilar ni probar en un iPhone.**
+
 - **Varias monedas y modo viaje** (Fase 3 nativa; decisiones 175–180, `docs/IOS-NATIVE.md` › «Fase 3»): un movimiento
   puede guardar el importe en la moneda en que se pagó, con la tasa exacta, su fecha y la comisión de la tarjeta; la
   cifra en la moneda del presupuesto sale de un solo redondeo al céntimo y se valida. «Pagado en otra moneda» en el

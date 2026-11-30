@@ -32,10 +32,10 @@ fusiona cuando Victor la haya probado.
 | Fase | Qué | Estado |
 |---|---|---|
 | 0 | Rama, este plan, decisiones 152–163, `CLAUDE.md` | Hecho |
-| 1 | Clara funciona en el iPhone como app nativa | Escrita y probada en navegador con el puente simulado; **pendiente de compilar y probar en el iPhone** (PR #18) |
-| 2 | Los pagos con Apple Pay se registran solos | Pendiente |
-| 3 | Varias monedas y modo viaje | Pendiente |
-| 4 | Pagos sin Apple Pay y registrar en un toque | Pendiente |
+| 1 | Clara funciona en el iPhone como app nativa | Fusionada en `main` (PR #18, 24-nov); **pendiente de compilar y probar en el iPhone** |
+| 2 | Los pagos con Apple Pay se registran solos | Fusionada en `main` (PR #19, 24-nov); **pendiente de compilar y probar en el iPhone** |
+| 3 | Varias monedas y modo viaje | Fusionada en `main` (PR #20, 24-nov); **pendiente de compilar y probar en el iPhone** |
+| 4 | Pagos sin Apple Pay y registrar en un toque | Escrita (rama `feat/ios-fase-4`); lo web probado en navegador; sin compilar. Formatos de banco: esperando ejemplos reales |
 | 5 | Voz, recibos e IA en el iPhone | Pendiente |
 | 6 | Widgets, Siri y avisos reales | Pendiente |
 | 7 | Préstamos y gastos compartidos | Pendiente |
@@ -187,6 +187,34 @@ pantallas y textos va en código y paquetes diferidos):
    de Canadá del <fecha>» en el formulario, «Por revisar» y la vista del viaje; las capturas sin tasa del viaje se
    convierten con ella. Sin probar en el iPhone (comprobaciones 40–45 de `docs/IOS-NATIVE.md`).
 
+## 4 quinquies. Fase 4: lo hecho (rama `feat/ios-fase-4`, desde `main`)
+
+Informe: `docs/NATIVE-FASE-4.md`. Decisiones 183–186.
+
+1. **Avisos del banco por texto** (decisiones 183 y 184): acción «Registrar desde texto en Clara» (solo transporta el
+   texto), cola sin importe para `bank_text`/`notification`, `domain/bankAlert.ts` con la tabla de formatos VACÍA hasta
+   tener ejemplos reales, propuesta con sugerencia prudente, y el texto fuera del historial y de la papelera.
+2. **Registrar en un toque** (decisión 185): «Nuevo gasto en Clara» (botón de Acción, Tocar atrás, Siri), plugin
+   `ClaraLaunch` y, aparte, el control «Nuevo gasto» en una extensión que se crea en Xcode (fuentes en
+   `ios/ClaraWidgetsSources/`; los widgets de la Fase 6 irán en la misma).
+3. **Alertas de otras apps en iOS 27** (decisión 186): sin API pública documentada; si Atajos ofrece el disparador de
+   notificaciones, sirve la misma acción.
+4. **Falta de Victor:** 3–6 avisos reales de su banco con los números tapados (§4, punto 6), y las comprobaciones 46–57
+   de `docs/IOS-NATIVE.md`.
+
+## 4 sexies. Fase 5: lo hecho (rama `feat/ios-fase-5`, desde `feat/ios-fase-4`)
+
+Informe: `docs/NATIVE-FASE-5.md`. Decisiones 187–190.
+
+1. **Dictado en el teléfono** (decisión 187): `ClaraSpeech` con reconocimiento solo en el dispositivo; dentro de la
+   app nunca el dictado de la web. Al parar, el asistente propone.
+2. **Recibos con Vision** (decisión 188): `ClaraVision` lee el texto con sus recuadros; `domain/ocrLines.ts` lo junta
+   en líneas; «Escanear recibos» con la cámara de documentos, hasta 5, una línea por recibo.
+3. **IA del iPhone** (decisión 189): `ClaraAI` con Foundation Models, opcional y apagada al empezar;
+   `domain/deviceAi.ts` comprueba todo contra el texto y, si algo no cuadra, manda el analizador de siempre.
+4. **Lo que hay se pregunta** (decisión 190): Ajustes › Asistente › «En este iPhone», con el motivo de lo que falta.
+5. **Falta de Victor:** las comprobaciones 58–71 de `docs/IOS-NATIVE.md` (61 y 64 son las del encargo).
+
 ## 5. Notas del historial de la rama
 
 - El commit `1e80e3c` (documentación del Paso 0) se llevó por error los renombrados de `src/platform/` y de la guía,
@@ -209,3 +237,4 @@ pantallas y textos va en código y paquetes diferidos):
 | Cola de capturas (`ClaraCaptureQueue.swift`, `ClaraCapturesPlugin.swift`) | Swift escrito, sin compilar; XCTest escrito (`ios/ClaraNativeTests`, sin ejecutar); lado web con el plugin simulado en navegador |
 | Importar, revisar y Ajustes › Captura automática (`captureImport.ts`, `captureSync.ts`, `CaptureReview`, `CaptureSection`) | Solo web: pruebas unitarias y de navegador (3 tamaños); sin probar en iPhone |
 | Copias locales, PIN y preferencias fuera del WebView (`nativeLocalBackups.ts`, `deviceMirror.ts`) | Sin Swift nuevo (usa `ClaraStorage`); pruebas unitarias y de navegador con el plugin simulado; sin probar en iPhone |
+| Dictado, recibos e IA (`ClaraSpeechPlugin.swift`, `ClaraVisionPlugin.swift`, `ClaraAIPlugin.swift`, `InfoPlist.xcstrings`) | Swift escrito, sin compilar ni probar en iPhone; lado web (`nativeAssistant.ts`, asistente, Ajustes) con 11 pruebas del contrato y 5 de navegador con los plugins simulados (3 tamaños) |
