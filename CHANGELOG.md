@@ -171,6 +171,15 @@ Todos los cambios importantes de Clara se anotan aquí. El formato sigue
 
 ### Correcciones
 
+- **El asistente entiende lo que escribe un dictado** (30-nov): «Café, 4,50 y Uber, 18 ayer» son dos movimientos (cada
+  palabra suelta va con el importe que la sigue; antes era uno solo) y los precios dichos con palabras llevan sus
+  centavos: «cuatro cincuenta», «cuatro con cincuenta», «quatro e cinquenta», «four fifty» = 4,50 (antes 54,00 o 4,00);
+  «cincuenta y cuatro» sigue siendo 54. Un artículo suelto («un café», «one coffee») ya no es el importe si hay otro
+  número. Con cifras en la línea, un número en palabras sigue sin partirla («dos cafés y pan 8» = 8).
+- **Inicio con muchos ingresos por marcar** (30-nov): enseña los 3 primeros con sus botones y un aviso «N ingresos más…»
+  que lleva al calendario; «¿Cómo se calculó?» lista 10 y dice cuántos más. Antes dibujaba un aviso por ingreso: con
+  9 008 de hoy, 81 000 elementos, y una prueba de navegador se quedaba sin tiempo con la máquina cargada.
+
 Auditoría independiente del 4 de noviembre de 2026 sobre `f8d6da0`
 (`docs/qa/audit-nov04-implementation-2026-11-06/REPORT.md`):
 - **Proyección y Análisis con totales brutos fuera del rango exacto** (F1): cuando la suma de todos los ingresos (o de

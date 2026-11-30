@@ -52,11 +52,11 @@ describe('entriesFromDeviceAi', () => {
   })
 
   it('solo si el analizador no encuentra importe se usa el de la IA, escrito como decimal canónico, y con poca confianza', () => {
-    // Límite conocido: el analizador lee «cuatro» (4,00, importe en palabras, con poca confianza) y manda sobre lo que
-    // diga la IA (4,50): la IA no decide un importe que el analizador sabe leer. La persona lo corrige en la vista previa.
+    // El analizador lee el importe del trozo, también en palabras («cuatro con cincuenta» = 4,50), y manda sobre lo que
+    // diga la IA (aquí 45,00): la IA no decide un importe que el analizador sabe leer.
     const words = 'taxi cuatro con cincuenta'
-    const [e] = entriesFromDeviceAi({ entries: [{ fragment: words, amount: '4.50', description: 'Taxi' }] }, words, ctx)!
-    expect([e!.amountMinor, e!.hints.includes('amountWords')]).toEqual([400, true])
+    const [e] = entriesFromDeviceAi({ entries: [{ fragment: words, amount: '45.00', description: 'Taxi' }] }, words, ctx)!
+    expect([e!.amountMinor, e!.hints.includes('amountWords'), e!.aiFields]).toEqual([450, true, undefined])
     const [n] = entriesFromDeviceAi({ entries: [{ fragment: 'taxi', amount: '4.50' }] }, 'taxi', ctx)!
     expect([n!.amountMinor, n!.confidence, n!.aiFields, n!.hints.includes('noAmount')]).toEqual([450, 0.3, ['amount'], false])
     // Un importe con flotantes raros, separador de miles o demasiados decimales no vale.

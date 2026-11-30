@@ -77,7 +77,8 @@ describe('RT-01 · ninguna moneda escrita distinta se convierte en la del presup
     ['paid in euros coffee 10', 1000, 'EUR'],
     ['paid euros coffee 10', 1000, 'EUR'],
     ['coffee 10 paid in pounds sterling', 1000, 'GBP'],
-    ['one coffee EUR five', 100, 'EUR'],
+    // «one» es un artículo: el importe es «five» (antes se leía 1,00). La marca EUR sigue bloqueando la línea.
+    ['one coffee EUR five', 500, 'EUR'],
   ]
   // Importes en palabras de cada idioma.
   const WORDS: Record<Language, readonly (readonly [string, number, string])[]> = {

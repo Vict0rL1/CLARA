@@ -55,6 +55,15 @@ function writeHintSeen() {
   }
 }
 
+/**
+ * Ingresos por marcar que Inicio enseña uno a uno (cada uno con sus botones); el resto va en un aviso que lleva al
+ * calendario. Sin tope, 9 008 ingresos de hoy eran 9 008 avisos (81 000 elementos en la página): Inicio tardaba y las
+ * pruebas de navegador se quedaban sin tiempo.
+ */
+const HOME_INCOME_ALERTS_MAX = 3
+/** Ingresos que lista «¿Cómo se calculó?» antes de decir «y N más». */
+const EXPLAIN_PENDING_MAX = 10
+
 export function Home() {
   const { t, tn } = useT()
   const fmt = useFormat()
@@ -900,12 +909,15 @@ export function Home() {
                 )}
                 <h3 className="calc__subtitle">{t('explain.pendingTitle')}</h3>
                 <ul className="bullets" data-testid="explain-pending">
-                  {budget.overdueIncomes.map((i) => (
+                  {budget.overdueIncomes.slice(0, EXPLAIN_PENDING_MAX).map((i) => (
                     <li key={i.key}>{t('explain.pending.overdueIncome', { name: planItemName(i, t), date: fmt.date(i.date), amount: fmt.money(i.amountMinor) })}</li>
                   ))}
-                  {budget.incomeDueToday.map((i) => (
+                  {budget.incomeDueToday.slice(0, Math.max(0, EXPLAIN_PENDING_MAX - budget.overdueIncomes.length)).map((i) => (
                     <li key={i.key}>{t('explain.pending.incomeToday', { name: planItemName(i, t), amount: fmt.money(i.amountMinor) })}</li>
                   ))}
+                  {budget.overdueIncomes.length + budget.incomeDueToday.length > EXPLAIN_PENDING_MAX && (
+                    <li data-testid="explain-pending-more">{tn('explain.pending.more', budget.overdueIncomes.length + budget.incomeDueToday.length - EXPLAIN_PENDING_MAX)}</li>
+                  )}
                   {budget.overdueBills.length > 0 && <li>{tn('explain.pending.overdueBills', budget.overdueBills.length)}</li>}
                   {budget.isBalanceStale && budget.balanceAgeDays !== null && <li>{tn('explain.pending.stale', budget.balanceAgeDays)}</li>}
                   {budget.overdueIncomes.length + budget.incomeDueToday.length + budget.overdueBills.length === 0 && !budget.isBalanceStale && <li>{t('explain.pending.none')}</li>}
@@ -944,8 +956,8 @@ export function Home() {
             </div>
           )}
           {showSafety && <SafetyCard onClose={closeSafety} />}
-          {/* Ingresos sin confirmar: explican por qué no se suman a la cifra principal */}
-          {budget.overdueIncomes.map((item) => (
+          {/* Ingresos sin confirmar: explican por qué no se suman a la cifra principal (los primeros; el resto, en un aviso) */}
+          {budget.overdueIncomes.slice(0, HOME_INCOME_ALERTS_MAX).map((item) => (
             <Alert
               key={item.key}
               tone="warning"
@@ -969,7 +981,7 @@ export function Home() {
               {t('home.alert.lateIncomeText')}
             </Alert>
           ))}
-          {budget.incomeDueToday.map((item) => (
+          {budget.incomeDueToday.slice(0, Math.max(0, HOME_INCOME_ALERTS_MAX - budget.overdueIncomes.length)).map((item) => (
             <Alert
               key={item.key}
               tone="info"
@@ -983,6 +995,21 @@ export function Home() {
               {t('home.alert.incomeTodayText')}
             </Alert>
           ))}
+          {budget.overdueIncomes.length + budget.incomeDueToday.length > HOME_INCOME_ALERTS_MAX && (
+            <div data-testid="more-incomes">
+              <Alert
+                tone="info"
+                title={tn('home.alert.moreIncomes', budget.overdueIncomes.length + budget.incomeDueToday.length - HOME_INCOME_ALERTS_MAX)}
+                actions={
+                  <a className="btn btn--small btn--secondary" href={href('/plan/calendario')}>
+                    {t('home.alert.reviewCalendar')}
+                  </a>
+                }
+              >
+                {t('home.alert.moreIncomesText')}
+              </Alert>
+            </div>
+          )}
           {notices[0]?.node}
           {notices.length > 1 && (
             <details className="explain" data-testid="more-notices">

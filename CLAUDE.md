@@ -212,7 +212,12 @@ no se haya compilado y abierto en un iPhone se dice como «sin probar».
   varias se guardan todo o nada (`saveCategoryRules`) y se puede deshacer.
 - Parser del asistente (`domain/parser.ts`): las pruebas pasan por `parseText` (lo que usa el
   asistente), no solo por `parseEntry`; una coma entre dígitos es parte del importe. El asistente
-  escribe en un `<textarea>` (una línea por movimiento). Moneda escrita (RT-01): un solo lector en
+  escribe en un `<textarea>` (una línea por movimiento). Una línea se parte (`splitLine`) cuando al menos dos trozos
+  tienen importe; un trozo sin importe va con el siguiente (o con el anterior si es el último): «Café, 4,50 y Uber, 18»
+  = dos. Un número en palabras solo cuenta para partir si la línea no trae cifras, y un conector entre dos números en
+  palabras no parte. Precios en palabras (`readWordRun`): unidades seguidas de decenas, «con» o «coma/punto» son
+  centavos («cuatro cincuenta» = 4,50; «cincuenta y cuatro» = 54); sin decimales en la moneda no se leen; un artículo
+  suelto («un», «one») no es el importe si hay otro número. Moneda escrita (RT-01): un solo lector en
   `money.ts` (`currencyMarksAround`, `currencyMarksIn`, `stripCurrencyMark`) para códigos delante o
   detrás (también pegados), símbolos, nombres, signos locales con letras («kr», «Ft»), prefijos de región («US$»,
   «JP¥», «CN¥»; el «¥» suelto es yen o yuan y nunca se elige) e importes en palabras; si no es la del presupuesto o

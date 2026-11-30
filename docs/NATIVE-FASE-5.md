@@ -115,11 +115,9 @@ Resultados de la verificación final: ver §7.
 
 - **Todo lo del iPhone:** compilar y probar. No hay Xcode en este entorno y las carpetas de tu Mac no se pueden usar
   desde una sesión en la nube.
-- **Importes dictados en palabras:** el analizador de siempre entiende mal algunos importes en palabras. Ejemplos:
-  «cuatro con cincuenta» da 4,00, y «café cuatro cincuenta y uber dieciocho» da una sola línea de 54,00. Cuando hay
-  importe, manda sobre la IA (límite conocido, decisión 189). Lo corriges en la vista previa. Lo normal es que el
-  dictado de iOS escriba las cifras con dígitos; cuando sepa qué escribe de verdad (comprobación 61), se mejora el
-  analizador con pruebas.
+- **Importes dictados en palabras:** arreglado después, en el PR del dictado (30-nov). «Cuatro con cincuenta» = 4,50
+  (antes 4,00), «café cuatro cincuenta y uber dieciocho» = dos líneas (antes una de 54,00) y «Café, 4,50 y Uber, 18»
+  = dos. Falta saber qué escribe de verdad el dictado de iOS (comprobación 61).
 - **Varias fotos a la vez desde la fototeca:** no está. El encargo pide hasta 5 recibos a la vez y lo cubre la cámara
   de documentos; la foto suelta sigue siendo una por vez.
 - **Proveedor remoto:** si una compilación tuviera uno configurado, la IA del iPhone no se usa (no se mezclan). Hoy
