@@ -334,7 +334,10 @@ export function AllocateDialog({ goal, mode, onClose, initialAmountMinor }: { go
   const [amountError, setAmountError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const progress = goalProgress(goal)
-  const max = mode === 'release' ? progress.savedMinor : goal.fundedFrom === 'budget' ? maxBudgetAllocation(data, goal, today) : progress.remainingMinor
+  // `null`: el disponible no tiene cifra exacta y no se puede comprobar el dinero libre (no se aparta nada).
+  const maxOrNull = mode === 'release' ? progress.savedMinor : goal.fundedFrom === 'budget' ? maxBudgetAllocation(data, goal, today) : progress.remainingMinor
+  const noFigure = maxOrNull === null
+  const max = maxOrNull ?? 0
 
   const submit = async () => {
     const parsed = parseMoneyText(amountText, fmt)
@@ -370,7 +373,11 @@ export function AllocateDialog({ goal, mode, onClose, initialAmountMinor }: { go
       }
     >
       <p className="note">{t('goals.virtualNote')}</p>
-      {max <= 0 ? (
+      {noFigure ? (
+        <div data-testid="goal-no-figure">
+          <Alert tone="warning" title={t('issue.freeMoneyNoFigure')} />
+        </div>
+      ) : max <= 0 ? (
         <Alert tone="warning" title={t(mode === 'add' ? 'goals.nothingToAdd' : 'goals.nothingToRelease')}>
           {mode === 'add' && goal.fundedFrom === 'budget' ? t('goals.nothingToAddHint') : null}
         </Alert>

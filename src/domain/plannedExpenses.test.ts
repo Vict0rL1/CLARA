@@ -49,7 +49,7 @@ describe('gastos planificados: plan y estado', () => {
     const planned = ok(savePlannedExpense(base, draft({ dueDate: '2026-12-01', id: 'x' }), ctx))
     expect(computeBudget(planned.data, TODAY).availableMinor).toBe(before)
     const confirmed = ok(allocateToGoal(planned.data, { goalId: 'x', amountMinor: 5000 }, ctx))
-    expect(computeBudget(confirmed.data, TODAY).availableMinor).toBe(before - 5000)
+    expect(computeBudget(confirmed.data, TODAY).availableMinor).toBe(before! - 5000)
     expect(confirmed.value.reason).toBe('contribution')
   })
 })
@@ -59,7 +59,7 @@ describe('gastos planificados: vínculo con un pago previsto sin doble descuento
     const plain = computeBudget(base, TODAY)
     // Sin vínculo: la matrícula (400) se reserva y los 300 apartados también.
     const unlinked = ok(savePlannedExpense(base, draft({ initialReservedMinor: 30000 }), ctx))
-    expect(computeBudget(unlinked.data, TODAY).availableMinor).toBe(plain.availableMinor - 30000)
+    expect(computeBudget(unlinked.data, TODAY).availableMinor).toBe(plain.availableMinor! - 30000)
     // Con vínculo: la reserva del pago baja a 100 y los 300 siguen apartados → total 400.
     const linked = ok(savePlannedExpense(base, draft({ initialReservedMinor: 30000, link: { scheduleId: 'tuition', occurrenceDate: '2026-10-05' } }), ctx))
     const b = computeBudget(linked.data, TODAY)
@@ -109,7 +109,7 @@ describe('gastos planificados: vínculo con un pago previsto sin doble descuento
     const before = computeBudget(r.data, TODAY).availableMinor
     const paid = ok(payPlannedExpense(r.data, { goalId: 'g', txId: 'p', amountMinor: 42000, date: TODAY, accountId: 'main', surplus: 'release' }, ctx))
     expect(paid.value).toMatchObject({ shortfallMinor: 12000, surplusMinor: 0 })
-    expect(computeBudget(paid.data, TODAY).availableMinor).toBe(before - 12000)
+    expect(computeBudget(paid.data, TODAY).availableMinor).toBe(before! - 12000)
     expect(spendableBalance(paid.data).totalMinor).toBe(spendableBalance(r.data).totalMinor - 42000)
   })
 
@@ -148,6 +148,6 @@ describe('gastos planificados: apartar sin doble conteo cuando el pago ya está 
     const d = ok(savePlannedExpense(base, draft({ targetMinor: 200000, dueDate: '2027-01-15' }), ctx)).data
     const free = computeBudget(d, TODAY).availableMinor
     expect(maxBudgetAllocation(d, d.goals.find((g) => g.id === 'g')!, TODAY)).toBe(free)
-    expect(allocateToGoal(d, { goalId: 'g', amountMinor: free + 1 }, ctx).ok).toBe(false)
+    expect(allocateToGoal(d, { goalId: 'g', amountMinor: free! + 1 }, ctx).ok).toBe(false)
   })
 })

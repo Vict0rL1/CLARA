@@ -16,6 +16,8 @@
   "changes.cutText": "El {date} se restauró una copia o se reinició la demostración. Lo anterior no se puede reconstruir.",
   "changes.useLastCut": "Comparar desde ese momento",
   "changes.future": "Elige una fecha que no sea futura.",
+  "changes.noFigureTitle": "Sin cifra exacta: no se puede explicar el cambio",
+  "changes.noFigureText": "Algún disponible del camino no cabe en un entero exacto (los pagos programados suman demasiado). Clara no reparte una diferencia que no puede calcular al céntimo.",
   "changes.summaryTitle": "Disponible: antes y ahora",
   "changes.same": "El disponible no cambió.",
   "changes.up": "El disponible subió {amount}.",

@@ -23,7 +23,9 @@ export function SafeToSpendSection() {
   const toast = useToast()
   const settings = data.settings.safeToSpend
   const budget = useMemo(() => computeBudget(data, today), [data, today])
-  const preview = budget.period ? safeToSpend(budget.baseMinor, committedFor(settings, budget.reservedTotalMinor, budget.goalsReservedMinor), budget.period.daysLeft) : null
+  // Sin cifra exacta de lo comprometido no hay vista previa.
+  const committed = committedFor(settings, budget.reservedTotalMinor, budget.goalsReservedMinor)
+  const preview = budget.period && committed !== null ? safeToSpend(budget.baseMinor, committed, budget.period.daysLeft) : null
   const set = async (patch: Partial<SafeToSpendSettings>) => {
     const { saved } = await run((d, c) => updateSettings(d, { safeToSpend: { ...d.settings.safeToSpend, ...patch } }, c))
     if (!saved) toast({ message: t('save.error.generic'), tone: 'critical' })

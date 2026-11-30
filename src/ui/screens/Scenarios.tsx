@@ -31,6 +31,8 @@ import { useFormat, type Formatter } from '../format'
 import { accountOptions, fieldError, issueMessage, otherIssues } from '../labels'
 import { moneyErrorMessage, parseMoneyText } from '../moneyText'
 import { href, withQuery, type Route, useNavigateIfStillHere } from '../router'
+import { moneyOrNoFigure } from '../noFigure'
+import { checkedSubMinor } from '../../domain/money'
 
 const HORIZONS = [30, 60, 90] as const
 const LIST = '/alcanza/escenarios'
@@ -209,7 +211,7 @@ export function Scenarios() {
             <h2 id="sc-compare" className="card__title">
               {t('scenario.compareTitle')}
             </h2>
-            <p>{t('scenario.realToday', { amount: fmt.money(realAvailable) })}</p>
+            <p>{t('scenario.realToday', { amount: moneyOrNoFigure(fmt, t, realAvailable) })}</p>
             <div className="table-scroll" role="region" aria-labelledby="sc-compare" tabIndex={0}>
               <table className="data-table" data-testid="scenario-table">
                 <caption className="sr-only">{t('scenario.caption', { days })}</caption>
@@ -245,8 +247,8 @@ export function Scenarios() {
                           : t('projection.noShortfallShort')
                     }
                   />
-                  <Row label={t('scenario.row.available')} columns={columns} value={(r) => fmt.money(r.availableMinor)} />
-                  <Row label={t('scenario.row.availableDiff')} columns={columns} value={(r) => fmt.money(r.availableMinor - result.base.availableMinor, { sign: true })} />
+                  <Row label={t('scenario.row.available')} columns={columns} value={(r) => moneyOrNoFigure(fmt, t, r.availableMinor)} />
+                  <Row label={t('scenario.row.availableDiff')} columns={columns} value={(r) => moneyOrNoFigure(fmt, t, r.availableMinor === null || result.base.availableMinor === null ? null : checkedSubMinor(r.availableMinor, result.base.availableMinor), { sign: true })} />
                   <Row
                     label={t('scenario.row.goals', { amount: fmt.money(result.base.goalsReservedMinor) })}
                     columns={columns}

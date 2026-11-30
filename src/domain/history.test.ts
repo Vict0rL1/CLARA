@@ -114,7 +114,7 @@ describe('historial: revertir', () => {
     const start = computeBudget(d, TODAY).availableMinor // 1000 − 50 = 950
     d = commit(d, ok(markOccurrence(d, { scheduleId: 'luz', occurrenceDate: '2026-10-01', amountMinor: 5000, date: TODAY }, ctx)).data)
     d = commit(d, ok(allocateToGoal(d, { goalId: 'g', amountMinor: 10000 }, ctx)).data)
-    expect(computeBudget(d, TODAY).availableMinor).toBe(start - 10000)
+    expect(computeBudget(d, TODAY).availableMinor).toBe(start! - 10000)
     const alloc = d.history.at(-1)!
     d = commit(d, ok(revertEntry(d, alloc.id, ctx)).data, { source: 'revert', revertOf: alloc.id })
     expect(computeBudget(d, TODAY).availableMinor).toBe(start)

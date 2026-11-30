@@ -289,6 +289,17 @@ Decisiones:
 - **Saldo negativo:** se permite (sobregiro). El disponible puede ser negativo; en ese
   caso por día = 0 y se muestra cuánto falta.
 - **Saldo antiguo:** si el saldo de referencia tiene 3 días o más, se avisa.
+- **Sin cifra exacta** (decisión 191): lo programado no entra en la cota de exactitud
+  (`domain/exactRange.ts`), así que P puede no caber en un entero exacto (9 008 pagos de 10¹²
+  para hoy son datos válidos). P, A y el disponible se suman con `checkedSumMinor`; si alguno no
+  cabe, `computeBudget` devuelve `reservedTotalMinor`, `goalsReservedMinor` o `availableMinor` =
+  `null`, sin por día ni por semana. Nunca se recorta, redondea ni pone a cero: Inicio dice «Sin
+  cifra exacta» con un aviso que lleva a los pagos programados, y cada pantalla que usa el
+  disponible (¿Me alcanza?, escenarios, «¿Qué cambió?», revisión del asistente, Metas, Distribuir
+  un ingreso) lo dice en vez de calcular. Apartar para una meta del presupuesto necesita la cifra
+  (`freeMoneyNoFigure`). El total de pagos de la revisión semanal y el de los pagos pendientes de
+  un plan siguen la misma regla (solo el recuento). La explicación lista 50 pagos reservados y
+  cuenta el resto.
 
 Ejemplo (la demo): S = 901.57; P = 42.80 (vencido) + 650.00 + 11.99 = 704.79;
 A = 60.00 → Disponible = 136.78; D = 6 → por día = floor(136.78 / 6) = 22.79.
@@ -1232,6 +1243,7 @@ Pruebas: `ui/preferences.test.ts` y e2e `personalize.spec.ts`.
   - Lo comprometido (pagos reservados y apartados) se resta UNA vez de esa base, igual que con arrastre.
 - Disponible = `base − pagos reservados hasta el fin del periodo (incluido) − apartados de metas`. Las mismas reservas que §1; nada cambia para `untilIncome`.
 - *Safe to spend* = `max(disponible − comprometido, 0)`; por día = `floor(safe / daysLeft)`; por semana = `floor(safe × min(7, daysLeft) / daysLeft)`; por periodo = `safe`.
+- Comprometido (`committedFor`) = lo programado y/o lo apartado que se restan + colchón, con `checkedSumMinor`: si una parte que se resta no tiene cifra exacta o la suma no cabe, es `null` y no hay *safe to spend* (decisión 191); nunca una cifra inexacta.
 
 ## 32. Asistente de registro (parser local)
 

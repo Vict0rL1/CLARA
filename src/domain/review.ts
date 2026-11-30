@@ -21,6 +21,7 @@ import { txEffectOnBudgetPool } from './balances'
 import { computeBudget } from './budget'
 import { addDays } from './dates'
 import { similarTransactions } from './duplicates'
+import { checkedSubMinor } from './money'
 import { saveTransaction } from './operations'
 import { openItemsUntil, type PlanItem } from './planItems'
 import { explainRuleMatch, type RuleMatch } from './rules'
@@ -81,9 +82,12 @@ export interface ReviewSummary {
   totalEffectMinor: number
   /**
    * Lo disponible antes y después de guardar todas las propuestas válidas, con sus vínculos, simulado
-   * sobre una copia con `saveTransaction` y `computeBudget` (solo si se pasa `now`).
+   * sobre una copia con `saveTransaction` y `computeBudget` (solo si se pasa `now`). `afterMinor` es `null` si después
+   * de guardar el disponible no tiene cifra exacta. Si ya no la tiene antes, no hay `available` y `availableNoFigure`.
    */
-  available?: { beforeMinor: number; afterMinor: number }
+  available?: { beforeMinor: number; afterMinor: number | null }
+  /** El disponible de hoy no tiene cifra exacta (`budget.ts`): no se simula nada y la pantalla lo dice. */
+  availableNoFigure?: true
   counts: { ok: number; issues: number; duplicates: number; scheduleMatches: number; alreadySaved: number }
 }
 
@@ -155,7 +159,9 @@ function reviewOne(data: AppData, p: Proposal, today: LocalDate, candidates: rea
   let availableEffectMinor: number | undefined
   if (sim && ok && link) {
     const after = simulateSave(data, draft, today, sim.now)
-    if (after) availableEffectMinor = computeBudget(after, today).availableMinor - sim.beforeMinor
+    const afterMinor = after ? computeBudget(after, today).availableMinor : null
+    // Sin cifra exacta después de guardar (o una diferencia que no cabe) no se dice ningún efecto.
+    if (afterMinor !== null) availableEffectMinor = checkedSubMinor(afterMinor, sim.beforeMinor) ?? undefined
   }
   const rule = explainRuleMatch(p.description ?? p.note, p.kind, data.categoryRules, data.categories, data.categoryPrefs)
   return {
@@ -188,7 +194,8 @@ export function reviewProposal(data: AppData, p: Proposal, today: LocalDate, opt
 export function reviewProposals(data: AppData, proposals: readonly Proposal[], today: LocalDate, options: ReviewOptions = {}): ReviewSummary {
   const candidates = scheduleCandidates(data, today)
   const beforeMinor = options.now ? computeBudget(data, today).availableMinor : 0
-  const sim = options.now ? { now: options.now, beforeMinor } : undefined
+  const noFigure = options.now !== undefined && beforeMinor === null
+  const sim = options.now && beforeMinor !== null ? { now: options.now, beforeMinor } : undefined
   const reviews = proposals.map((p) => reviewOne(data, p, today, candidates, sim))
   let available: ReviewSummary['available']
   if (sim) {
@@ -200,12 +207,13 @@ export function reviewProposals(data: AppData, proposals: readonly Proposal[], t
       const link = p.linkToSchedule ? r.scheduleMatch : undefined
       next = simulateSave(next, draftOf(next, p, today, link), today, sim.now)
     })
-    if (next) available = { beforeMinor, afterMinor: computeBudget(next, today).availableMinor }
+    if (next) available = { beforeMinor: sim.beforeMinor, afterMinor: computeBudget(next, today).availableMinor }
   }
   return {
     reviews,
     totalEffectMinor: reviews.reduce((sum, r) => sum + r.effectMinor, 0),
     ...(available ? { available } : {}),
+    ...(noFigure ? { availableNoFigure: true as const } : {}),
     counts: {
       ok: reviews.filter((r) => r.ok).length,
       issues: reviews.filter((r) => !r.ok).length,

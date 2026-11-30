@@ -35,8 +35,8 @@ describe('papelera: eliminar, restaurar y eliminar definitivamente', () => {
     const r = mustOk(deleteTransaction(data, 'coffee', later))
     expect(r.data.transactions).toHaveLength(0)
     expect(r.data.trash).toEqual([{ id: 'coffee', deletedAt: later.now, transaction: data.transactions[0], unlinkedRefundIds: [] }])
-    expect(computeBudget(r.data, TODAY).availableMinor).toBe(before + 500)
-    expect(projectBalance(r.data, TODAY).startMinor).toBe(before + 500)
+    expect(computeBudget(r.data, TODAY).availableMinor).toBe(before! + 500)
+    expect(projectBalance(r.data, TODAY).startMinor).toBe(before! + 500)
     expect(periodSummary(r.data, '2026-09-01', '2026-09-30').netSpendingMinor).toBe(0)
   })
 

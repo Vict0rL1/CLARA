@@ -14,7 +14,7 @@ import { goalProgress } from './goals'
 import { newId } from './ids'
 import { canChangeCurrency } from './currencyChange'
 import { exactRangeIssue, exceedsExactRange } from './exactRange'
-import { isSupportedCurrency, sumMinor } from './money'
+import { checkedSubMinor, isSupportedCurrency, sumMinor } from './money'
 import { findSettlement } from './planItems'
 import { balanceAtDate, reconciliationFingerprint } from './reconcile'
 import { defaultSecondDay, occurrencesBetween } from './recurrence'
@@ -664,7 +664,10 @@ export function saveGoal(data: AppData, draft: GoalDraft, ctx: OpContext): OpRes
   // Cambiar a 'budget' una meta con dinero apartado también debe caber en el dinero libre.
   if (existing && existing.fundedFrom === 'external' && goal.fundedFrom === 'budget') {
     const saved = goalProgress(existing).savedMinor
-    const free = Math.max(0, computeBudget(data, ctx.today).availableMinor)
+    const available = computeBudget(data, ctx.today).availableMinor
+    // Sin cifra exacta del disponible no se puede comprobar que el dinero esté libre: no se cambia.
+    if (available === null) return fail([{ path: 'fundedFrom', code: 'freeMoneyNoFigure' }])
+    const free = Math.max(0, available)
     if (saved > free) return fail([{ path: 'fundedFrom', code: 'exceedsFreeMoney', params: { freeMinor: free } }])
   }
   return { ok: true, data: touch({ ...data, goals: upsert(data.goals, goal) }, ctx.now), value: goal }
@@ -700,14 +703,18 @@ export function restoreGoal(data: AppData, goal: Goal, ctx: OpContext): OpResult
  * (gasto planificado vinculado), esa parte no cuesta nada: solo cambia de «reservado para el
  * pago» a «apartado en la meta». Se calcula probando el apartado completo:
  *   costo(x) = max(0, x − parteNeutral)  →  máximo = min(falta, parteNeutral + libre).
+ * `null` si el disponible (antes o después de probar) no tiene cifra exacta: no se puede comprobar nada.
  */
-export function maxBudgetAllocation(data: AppData, goal: Goal, today: LocalDate): number {
+export function maxBudgetAllocation(data: AppData, goal: Goal, today: LocalDate): number | null {
   const { remainingMinor } = goalProgress(goal)
   if (remainingMinor <= 0) return 0
   const before = computeBudget(data, today).availableMinor
   const probe: Goal = { ...goal, allocations: [...goal.allocations, { id: '__probe__', amountMinor: remainingMinor, date: today, createdAt: goal.updatedAt }] }
   const after = computeBudget({ ...data, goals: data.goals.map((g) => (g.id === goal.id ? probe : g)) }, today).availableMinor
-  const neutral = Math.max(0, remainingMinor - (before - after))
+  if (before === null || after === null) return null
+  const cost = checkedSubMinor(before, after)
+  if (cost === null) return null
+  const neutral = Math.max(0, remainingMinor - cost)
   return Math.min(remainingMinor, neutral + Math.max(0, before))
 }
 
@@ -728,6 +735,7 @@ export function allocateToGoal(
     if (amount > remainingMinor) return fail([{ path: 'amountMinor', code: 'exceedsRemaining', params: { remainingMinor } }])
     if (goal.fundedFrom === 'budget') {
       const free = maxBudgetAllocation(data, goal, ctx.today)
+      if (free === null) return fail([{ path: 'amountMinor', code: 'freeMoneyNoFigure' }])
       if (amount > free) return fail([{ path: 'amountMinor', code: 'exceedsFreeMoney', params: { freeMinor: free } }])
     }
   } else if (-amount > savedMinor) {

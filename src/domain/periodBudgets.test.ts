@@ -108,13 +108,13 @@ describe('presupuestos por periodo', () => {
     const before = computeBudget(d, TODAY).availableMinor
     d = ok(reserveForPeriod(d, { budgetId: 'trip', amountMinor: 30000, goalId: 'res' }, ctx)).data
     expect(d.periodBudgets[0]!.goalId).toBe('res')
-    expect(computeBudget(d, TODAY).availableMinor).toBe(before - 30000)
+    expect(computeBudget(d, TODAY).availableMinor).toBe(before! - 30000)
     // Gasto del viaje asociado: sale del saldo y consume la reserva (no se descuenta dos veces).
     d = ok(saveTransaction(d, { id: 'dinner', kind: 'expense', status: 'realized', amountMinor: 10000, date: TODAY, accountId: 'main', categoryId: 'dining' }, ctx)).data
     d = ok(setPeriodTransaction(d, 'trip', 'dinner', true, ctx)).data
     const b = computeBudget(d, TODAY)
     expect(b.goalsReservedMinor).toBe(20000)
-    expect(b.availableMinor).toBe(before - 30000)
+    expect(b.availableMinor).toBe(before! - 30000)
     // Reservar más de lo libre no se permite.
     expect(reserveForPeriod(d, { budgetId: 'trip', amountMinor: 999999 }, ctx).ok).toBe(false)
   })

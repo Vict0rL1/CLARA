@@ -13,7 +13,7 @@ import { planItems, type PlanItem } from './planItems'
 import { categoriesForKind } from './categories'
 import { addDays, daysBetween, isValidLocalDate } from './dates'
 import { newId } from './ids'
-import { MAX_AMOUNT_MINOR, mulDivFloor, sumMinor } from './money'
+import { checkedSumMinor, MAX_AMOUNT_MINOR, mulDivFloor } from './money'
 import { getPeriod } from './periods'
 import { categoryAllocations } from './splits'
 import type { OpContext, OpResult } from './operations'
@@ -320,10 +320,10 @@ export function planBaseMinor(plan: Pick<Plan, 'amountMinor' | 'carriedMinor'>):
 
 export interface PlanUpcoming {
   items: PlanItem[]
-  /** Σ de lo programado y aún no pagado del ciclo en las categorías del plan. */
-  totalMinor: number
-  /** Restante del límite una vez descontado lo programado (puede ser negativo). */
-  remainingAfterMinor: number
+  /** Σ de lo programado y aún no pagado del ciclo en las categorías del plan; `null` si no cabe en un entero exacto. */
+  totalMinor: number | null
+  /** Restante del límite una vez descontado lo programado (puede ser negativo); `null` sin cifra exacta. */
+  remainingAfterMinor: number | null
 }
 
 /**
@@ -341,8 +341,9 @@ export function planUpcoming(data: AppData, plan: Plan, cycle: PlanCycle, today:
       i.date <= cycle.end &&
       (!categories || (!!i.categoryId && categories.has(i.categoryId))),
   )
-  const totalMinor = sumMinor(items.map((i) => i.amountMinor))
-  return { items, totalMinor, remainingAfterMinor: plan.amountMinor - planSpent(data, plan, cycle) - totalMinor }
+  // Lo programado no entra en la cota de exactitud: el total puede no caber (auditoría 2026-11-04, §9 R5).
+  const totalMinor = checkedSumMinor(items.map((i) => i.amountMinor))
+  return { items, totalMinor, remainingAfterMinor: totalMinor === null ? null : checkedSumMinor([plan.amountMinor, -planSpent(data, plan, cycle), -totalMinor]) }
 }
 
 export interface PlanComparison {

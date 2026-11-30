@@ -66,7 +66,7 @@ describe('conciliación', () => {
     const r = ok(reconcileAccount(data, input({ observedMinor: 146500, resolution: 'adjusted', adjustmentTxId: 'adj', reason: 'Comisión bancaria no registrada' }), ctx))
     expect(r.value.adjustment).toMatchObject({ id: 'adj', kind: 'adjustment', adjustmentDirection: 'decrease', amountMinor: 1000, date: '2026-09-25', reconciliationId: 'r1' })
     expect(balanceAtDate(r.data, r.data.accounts[0]!, '2026-09-25')).toBe(146500)
-    expect(computeBudget(r.data, TODAY).availableMinor).toBe(before.budget - 1000)
+    expect(computeBudget(r.data, TODAY).availableMinor).toBe(before.budget! - 1000)
     const after = periodSummary(r.data, '2026-09-01', '2026-09-30')
     expect(after.netSpendingMinor).toBe(before.spend.netSpendingMinor)
     expect(after.incomeMinor).toBe(before.spend.incomeMinor)

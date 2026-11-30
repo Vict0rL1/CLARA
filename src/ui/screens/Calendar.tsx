@@ -516,10 +516,10 @@ function RecurringSummary() {
         <Explain>
           <p>{t('recurring.explain', range)}</p>
           {expenses.items.map((i) => (
-            <CalcRow key={i.schedule.id} op="+" label={t('recurring.row', { name: i.schedule.name, count: i.occurrences, amount: approx(i.schedule.amountMinor, i.schedule.amountIsEstimate) })} value={i.totalMinor === null ? t('recurring.noFigure') : fmt.money(i.totalMinor)} />
+            <CalcRow key={i.schedule.id} op="+" label={t('recurring.row', { name: i.schedule.name, count: i.occurrences, amount: approx(i.schedule.amountMinor, i.schedule.amountIsEstimate) })} value={i.totalMinor === null ? t('common.noFigure') : fmt.money(i.totalMinor)} />
           ))}
-          <CalcRow op="=" label={t('recurring.year')} value={expenses.ok ? approx(expenses.totalMinor, expenses.hasEstimates) : t('recurring.noFigure')} strong />
-          <CalcRow label={t('recurring.perMonth')} value={expenses.ok ? approx(expenses.monthlyMinor, expenses.hasEstimates) : t('recurring.noFigure')} />
+          <CalcRow op="=" label={t('recurring.year')} value={expenses.ok ? approx(expenses.totalMinor, expenses.hasEstimates) : t('common.noFigure')} strong />
+          <CalcRow label={t('recurring.perMonth')} value={expenses.ok ? approx(expenses.monthlyMinor, expenses.hasEstimates) : t('common.noFigure')} />
         </Explain>
       )}
     </div>

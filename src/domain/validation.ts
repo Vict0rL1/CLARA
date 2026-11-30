@@ -73,6 +73,7 @@ export type IssueCode =
   | 'endBeforeStart'
   | 'invalidTimeZone'
   | 'exceedsFreeMoney'
+  | 'freeMoneyNoFigure'
   | 'exceedsRemaining'
   | 'exceedsSaved'
   | 'accountInUse'

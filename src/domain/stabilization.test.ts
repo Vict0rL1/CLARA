@@ -117,13 +117,13 @@ describe('FIN-01 · vincular un pago ya registrado nunca cambia el saldo real', 
       expect(accountBalance(linked.data, main.id)).toBe(before.balance)
       expect(netPosition(linked.data).netMinor).toBe(before.net)
       // La ocurrencia ya no se reserva: lo disponible sube exactamente lo reservado.
-      expect(computeBudget(linked.data, today).availableMinor).toBe(before.available + 4280)
+      expect(computeBudget(linked.data, today).availableMinor).toBe(before.available! + 4280)
       // Idempotente y estable tras recargar (serializar + validar).
       const again = linkSettlement(linked.data, 'tx_luz', match.item.sourceId, match.item.date, ctx)
       expect(again.ok && again.unchanged).toBe(true)
       const reloaded = reload(linked.data)
       expect(accountBalance(reloaded, main.id)).toBe(before.balance)
-      expect(computeBudget(reloaded, today).availableMinor).toBe(before.available + 4280)
+      expect(computeBudget(reloaded, today).availableMinor).toBe(before.available! + 4280)
     })
   }
 
@@ -401,17 +401,17 @@ describe('7 · reglas y revisión del asistente: una sola regla y efectos exacto
     expect(saved.ok && computeBudget(saved.data, ctx.today).availableMinor).toBe(before)
     const unlinked = reviewProposals(data, [pay(false)], ctx.today, { now: ctx.now })
     expect(unlinked.reviews[0]!.availableEffectMinor).toBeUndefined()
-    expect(unlinked.available).toEqual({ beforeMinor: before, afterMinor: before - 4280 })
+    expect(unlinked.available).toEqual({ beforeMinor: before, afterMinor: before! - 4280 })
   })
 
   it('un ingreso con fecha futura no cambia el saldo de hoy ni sube lo disponible', () => {
     const { data, ctx } = demo()
     const accountId = data.accounts[0]!.id
-    const before = computeBudget(data, ctx.today).availableMinor
+    const before = computeBudget(data, ctx.today).availableMinor!
     const s = reviewProposals(data, [{ id: 'bonus', source: 'ai_text', kind: 'income', amountMinor: 50000, date: '2026-10-05', accountId, categoryId: 'salary' }], ctx.today, { now: ctx.now })
     expect(s.reviews[0]).toMatchObject({ ok: true, planned: true, effectMinor: 0 })
     expect(s.totalEffectMinor).toBe(0)
-    expect(s.available!.afterMinor).toBeLessThanOrEqual(before)
+    expect(s.available!.afterMinor!).toBeLessThanOrEqual(before)
     expect(s.available!.afterMinor).toBe(before)
   })
 })

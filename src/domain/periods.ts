@@ -6,7 +6,7 @@
 import { spendableBalance, txEffectOnBudgetPool } from './balances'
 import { addDays, addMonthsClamped, daysBetween, daysInMonth, endOfMonth, parseLocalDate, startOfMonth, toLocalDate, weekday } from './dates'
 import { periodSummary } from './insights'
-import { floorDiv, mulDivFloor, sumMinor } from './money'
+import { checkedSumMinor, floorDiv, mulDivFloor, sumMinor } from './money'
 import type { AppData, BudgetPeriodSettings, BudgetPeriodType, LocalDate, Weekday, SafeToSpendSettings } from './types'
 
 export interface Period {
@@ -180,8 +180,11 @@ export function safeToSpend(availableMinor: number, committedMinor: number, days
 
 /**
  * Comprometido que se resta del *safe to spend* según los ajustes (§7.7): pagos programados y/o
- * apartados de metas, y siempre el colchón de seguridad (Clara 2.0 §10).
+ * apartados de metas, y siempre el colchón de seguridad (Clara 2.0 §10). `null` si una parte que se resta no tiene
+ * cifra exacta (`budget.ts`) o la suma no cabe en un entero exacto: entonces no hay *safe to spend*.
  */
-export function committedFor(settings: SafeToSpendSettings, reservedMinor: number, goalsMinor: number): number {
-  return (settings.subtractScheduled ? reservedMinor : 0) + (settings.subtractGoalContributions ? goalsMinor : 0) + Math.max(0, settings.bufferMinor ?? 0)
+export function committedFor(settings: SafeToSpendSettings, reservedMinor: number | null, goalsMinor: number | null): number | null {
+  const reserved = settings.subtractScheduled ? reservedMinor : 0
+  const goals = settings.subtractGoalContributions ? goalsMinor : 0
+  return reserved === null || goals === null ? null : checkedSumMinor([reserved, goals, Math.max(0, settings.bufferMinor ?? 0)])
 }

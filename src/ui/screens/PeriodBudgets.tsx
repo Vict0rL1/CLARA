@@ -44,6 +44,8 @@ import { categoryLabel, fieldError, issueMessage, otherIssues, transactionTitle 
 import { moneyErrorMessage, parseMoneyText } from '../moneyText'
 import { href, type Route, useNavigateIfStillHere } from '../router'
 import { CategoryPicker } from '../components/CategoryPicker'
+import { moneyOrNoFigure } from '../noFigure'
+import { checkedSubMinor } from '../../domain/money'
 
 const STATUS: Record<PeriodStatus, { tone: Tone; icon: IconName }> = {
   upcoming: { tone: 'info', icon: 'clock' },
@@ -434,7 +436,7 @@ function PeriodDetail({ budget }: { budget: PeriodBudget }) {
         <h2 id="period-money" className="card__title">
           {t('period.moneyTitle')}
         </h2>
-        <p>{t('period.availableToday', { amount: fmt.money(availableMinor) })}</p>
+        <p>{t('period.availableToday', { amount: moneyOrNoFigure(fmt, t, availableMinor) })}</p>
         <Why short={t('period.notMoneyShort')}>{t('period.notMoneyText')}</Why>
         {reserve ? (
           <p data-testid="period-reserve">{t('period.reserveLine', { amount: fmt.money(reserve.amountMinor), consumed: fmt.money(reserve.consumedMinor) })}</p>
@@ -537,7 +539,7 @@ function PeriodDetail({ budget }: { budget: PeriodBudget }) {
   )
 }
 
-function ReserveDialog({ budget, available, onClose }: { budget: PeriodBudget; available: number; onClose: () => void }) {
+function ReserveDialog({ budget, available, onClose }: { budget: PeriodBudget; available: number | null; onClose: () => void }) {
   const { t } = usePackT()
   const fmt = useFormat()
   const run = useRun()
@@ -583,8 +585,8 @@ function ReserveDialog({ budget, available, onClose }: { budget: PeriodBudget; a
       }
     >
       <Why short={t('period.reserveShort')}>{t('period.reserveExplain')}</Why>
-      <MoneyField label={t('fields.amount')} value={amountText} onChange={setAmountText} fmt={fmt} autoFocus error={amountError ?? fieldError(t, fmt, issues, 'amountMinor')} hint={t('goals.maxAddBudget', { amount: fmt.money(Math.max(0, available)) })} />
-      {typed.ok && <p>{t('period.reserveEffect', { before: fmt.money(available), after: fmt.money(available - typed.minor) })}</p>}
+      <MoneyField label={t('fields.amount')} value={amountText} onChange={setAmountText} fmt={fmt} autoFocus error={amountError ?? fieldError(t, fmt, issues, 'amountMinor')} hint={t('goals.maxAddBudget', { amount: moneyOrNoFigure(fmt, t, available === null ? null : Math.max(0, available)) })} />
+      {typed.ok && <p>{t('period.reserveEffect', { before: moneyOrNoFigure(fmt, t, available), after: moneyOrNoFigure(fmt, t, available === null ? null : checkedSubMinor(available, typed.minor)) })}</p>}
       {otherIssues(issues, ['amountMinor']).map((i, idx) => (
         <Alert key={idx} tone="critical" title={issueMessage(t, fmt, i)} role="alert" />
       ))}

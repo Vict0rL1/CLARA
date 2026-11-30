@@ -16,6 +16,8 @@
   "changes.cutText": "Le {date}, une sauvegarde a été restaurée ou la démo réinitialisée. Les états antérieurs ne peuvent pas être reconstruits.",
   "changes.useLastCut": "Comparer depuis ce moment",
   "changes.future": "Choisissez une date qui n’est pas dans le futur.",
+  "changes.noFigureTitle": "Pas de montant exact : le changement ne peut pas être expliqué",
+  "changes.noFigureText": "Un montant disponible en chemin ne tient pas dans un entier exact (les paiements programmés sont trop élevés). Clara ne répartit pas une différence qu’elle ne peut pas calculer au centime près.",
   "changes.summaryTitle": "Disponible : avant et maintenant",
   "changes.same": "Le disponible n’a pas changé.",
   "changes.up": "Le disponible a augmenté de {amount}.",

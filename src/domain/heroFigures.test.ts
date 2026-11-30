@@ -28,7 +28,7 @@ describe('cifras del héroe (ingresos, gastos y % disponible)', () => {
     expect(h.startBalanceMinor).toBe(70000)
     expect(h.baseMinor).toBe(120000)
     // % = disponible ÷ base, redondeado hacia abajo (el disponible descuenta lo reservado por los datos base).
-    expect(h.availablePct).toBe(Math.floor((budget.availableMinor * 100) / 120000))
+    expect(h.availablePct).toBe(Math.floor((budget.availableMinor! * 100) / 120000))
     expect(h.availablePct).toBeGreaterThan(0)
   })
 

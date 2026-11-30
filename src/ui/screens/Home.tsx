@@ -34,6 +34,8 @@ import { HorizonPicker, MarkPaidDialog, UpdateBalanceDialog } from '../dialogs'
 import { relativeDayKey, useFormat } from '../format'
 import { planItemName, planTitle } from '../labels'
 import { href, withQuery } from '../router'
+import { moneyOrNoFigure } from '../noFigure'
+import { checkedSumMinor } from '../../domain/money'
 import { nextPrivacyLevel, usePreferences, type HomeSection, type QuickAction } from '../preferences'
 import type { IconName } from '../components/Icon'
 
@@ -63,6 +65,8 @@ function writeHintSeen() {
 const HOME_INCOME_ALERTS_MAX = 3
 /** Ingresos que lista «¿Cómo se calculó?» antes de decir «y N más». */
 const EXPLAIN_PENDING_MAX = 10
+/** Pagos reservados que la explicación lista uno a uno; el resto se cuenta (miles de líneas bloquean la pantalla). */
+const EXPLAIN_RESERVED_MAX = 50
 
 export function Home() {
   const { t, tn } = useT()
@@ -145,7 +149,12 @@ export function Home() {
       : t('home.noHorizonTitle')
   // Safe to spend (§6.3) sobre el periodo de calendario: base del periodo − comprometido hasta su fin.
   const safeSettings = data.settings.safeToSpend
-  const safe = budget.period && safeSettings.showOnHome ? safeToSpend(budget.baseMinor, committedFor(safeSettings, budget.reservedTotalMinor, budget.goalsReservedMinor), budget.period.daysLeft) : null
+  // Sin cifra exacta de lo comprometido no hay «seguro para gastar».
+  const committed = committedFor(safeSettings, budget.reservedTotalMinor, budget.goalsReservedMinor)
+  const safe = budget.period && safeSettings.showOnHome && committed !== null ? safeToSpend(budget.baseMinor, committed, budget.period.daysLeft) : null
+  // Lo reservado más lo apartado (la línea «Reservado» bajo la cifra); `null` sin cifra exacta.
+  const reservedAndGoalsMinor = budget.reservedTotalMinor === null || budget.goalsReservedMinor === null ? null : checkedSumMinor([budget.reservedTotalMinor, budget.goalsReservedMinor])
+  const noFigure = budget.status === 'ok' && budget.availableMinor === null
   const granularity = data.settings.safeToSpend?.granularity ?? 'day'
   const setGranularity = (g: 'day' | 'week' | 'period') => void run((d, c) => updateSettings(d, { safeToSpend: { ...d.settings.safeToSpend, granularity: g } }, c))
   const tourSeen = (data.settings.toursSeen ?? []).includes('home')
@@ -693,7 +702,7 @@ export function Home() {
               {budget.status === 'ok' ? t('home.availableLabel') : t('home.balanceLabel')}
             </p>
             <p className="hero__value" data-testid="available">
-              <CountUp valueMinor={budget.status === 'ok' ? budget.availableMinor : budget.spendableMinor} format={(m) => fmt.money(m)} animate={!fmt.privacy} />
+              {noFigure ? t('common.noFigure') : <CountUp valueMinor={budget.status === 'ok' ? budget.availableMinor! : budget.spendableMinor} format={(m) => fmt.money(m)} animate={!fmt.privacy} />}
             </p>
             <p className="hero__sub">
               {viewing ? `${t('home.period.closedSub', { label: periodLabel(t, fmt, viewPeriod) })}${snapshot && snapshot.transactionCount === 0 ? ` ${t('home.period.noMovements')}` : ''}` : horizonText}
@@ -719,7 +728,7 @@ export function Home() {
                   </span>
                 )}
                 <span className="hero__ledger-item">
-                  <span className="hero__ledger-label">{t('home.ledger.reserved')}</span> <span className="hero__ledger-value">−{fmt.money(budget.reservedTotalMinor + budget.goalsReservedMinor)}</span>
+                  <span className="hero__ledger-label">{t('home.ledger.reserved')}</span> <span className="hero__ledger-value">{reservedAndGoalsMinor === null ? t('common.noFigure') : `−${fmt.money(reservedAndGoalsMinor)}`}</span>
                 </span>
                 {budget.safetyBufferMinor > 0 && (
                   <span className="hero__ledger-item" data-testid="hero-ledger-buffer">
@@ -744,19 +753,36 @@ export function Home() {
                     <span className="hero__box-value hero__box-value--expenses">{fmt.money(-hero.expensesMinor, { sign: true })}</span>
                   </div>
                 </div>
-                <div className="hero__pct" data-testid="available-pct">
-                  <Meter fraction={hero.availablePct / 100} label={t('home.hero.availablePct', { pct: hero.availablePct })} valueText={t('home.hero.availablePct', { pct: hero.availablePct })} />
-                  <span className="hero__pct-text">{t('home.hero.availablePct', { pct: hero.availablePct })}</span>
-                </div>
+                {hero.availablePct !== null && (
+                  <div className="hero__pct" data-testid="available-pct">
+                    <Meter fraction={hero.availablePct / 100} label={t('home.hero.availablePct', { pct: hero.availablePct })} valueText={t('home.hero.availablePct', { pct: hero.availablePct })} />
+                    <span className="hero__pct-text">{t('home.hero.availablePct', { pct: hero.availablePct })}</span>
+                  </div>
+                )}
               </>
             )}
             {/* v13: si solo se está usando el colchón, pagos y apartados están cubiertos: aviso, no alarma. */}
-            {budget.status === 'ok' && budget.availableMinor < 0 && budget.availableMinor + budget.safetyBufferMinor >= 0 && (
+            {noFigure && (
+              <div data-testid="available-no-figure">
+                <Alert
+                  tone="warning"
+                  title={t('home.noFigure.title')}
+                  actions={
+                    <a className="btn btn--small btn--secondary" href={href('/ajustes/programados')}>
+                      {t('home.noFigure.review')}
+                    </a>
+                  }
+                >
+                  {t('home.noFigure.text')}
+                </Alert>
+              </div>
+            )}
+            {budget.status === 'ok' && budget.availableMinor !== null && budget.availableMinor < 0 && budget.availableMinor + budget.safetyBufferMinor >= 0 && (
               <Alert tone="warning" title={t('home.bufferInUse', { amount: fmt.money(-budget.availableMinor), buffer: fmt.money(budget.safetyBufferMinor) })}>
                 {t('home.bufferInUseText')}
               </Alert>
             )}
-            {budget.status === 'ok' && budget.availableMinor + budget.safetyBufferMinor < 0 && (
+            {budget.status === 'ok' && budget.availableMinor !== null && budget.availableMinor + budget.safetyBufferMinor < 0 && (
               <Alert tone="critical" title={t('home.negativeTitle', { amount: fmt.money(-(budget.availableMinor + budget.safetyBufferMinor)) })}>
                 {t('home.negativeText')}{' '}
                 <a href={href('/alcanza/faltante')}>{t('shortfall.open')}</a>
@@ -804,7 +830,7 @@ export function Home() {
               ))}
             <Explain className="explain--inline" summaryShort={t('common.howCalculatedShort')}>
               <div className="calc">
-                {budget.status === 'ok' && (
+                {budget.status === 'ok' && budget.availableMinor !== null && budget.reservedTotalMinor !== null && budget.goalsReservedMinor !== null && (
                   <CompositionBar
                     spendableMinor={budget.spendableMinor}
                     reservedMinor={budget.reservedTotalMinor}
@@ -864,8 +890,8 @@ export function Home() {
                     <a href={href(`/conciliar?cuenta=${b.account.id}`)}>{t('explain.verify')}</a>
                   </p>
                 ))}
-                <CalcRow op="−" label={tn('explain.reserved', budget.reservedItems.length)} value={fmt.money(budget.reservedTotalMinor)} />
-                {budget.reservedItems.map((i) => (
+                <CalcRow op="−" label={tn('explain.reserved', budget.reservedItems.length)} value={moneyOrNoFigure(fmt, t, budget.reservedTotalMinor)} />
+                {budget.reservedItems.slice(0, EXPLAIN_RESERVED_MAX).map((i) => (
                   <p className="calc__detail" key={i.key}>
                     {planItemName(i, t)} · {fmt.date(i.date, { compact: true, today })}
                     {i.state === 'overdue' ? ` · ${t('state.overdue')}` : ''} · {fmt.money(-i.budgetEffectMinor)}
@@ -873,7 +899,10 @@ export function Home() {
                     {budget.coveredByGoals.get(i.key) ? ` · ${t('explain.coveredByGoal', { amount: fmt.money(budget.coveredByGoals.get(i.key)!) })}` : ''}
                   </p>
                 ))}
-                <CalcRow op="−" label={t('explain.goals')} value={fmt.money(budget.goalsReservedMinor)} />
+                {budget.reservedItems.length > EXPLAIN_RESERVED_MAX && (
+                  <p className="calc__detail" data-testid="explain-reserved-more">{tn('explain.reservedMore', budget.reservedItems.length - EXPLAIN_RESERVED_MAX)}</p>
+                )}
+                <CalcRow op="−" label={t('explain.goals')} value={moneyOrNoFigure(fmt, t, budget.goalsReservedMinor)} />
                 {budget.goalReservations.map((g) => (
                   <p className="calc__detail" key={g.goal.id}>
                     {g.goal.name} · {fmt.money(g.amountMinor)}
@@ -881,12 +910,12 @@ export function Home() {
                   </p>
                 ))}
                 {budget.safetyBufferMinor > 0 && <CalcRow op="−" label={t('explain.buffer')} value={fmt.money(budget.safetyBufferMinor)} />}
-                <CalcRow op="=" label={t('explain.available')} value={fmt.money(budget.availableMinor)} strong />
+                <CalcRow op="=" label={t('explain.available')} value={moneyOrNoFigure(fmt, t, budget.availableMinor)} strong />
                 {budget.horizon && budget.dailyMinor !== null && (
                   <>
                     <p className="calc__detail">
                       {t('explain.daily', {
-                        available: fmt.money(Math.max(0, budget.availableMinor)),
+                        available: fmt.money(Math.max(0, budget.availableMinor ?? 0)),
                         days: budget.horizon.days,
                         daily: fmt.money(budget.dailyMinor),
                       })}
@@ -928,10 +957,12 @@ export function Home() {
                   <li>{t('explain.glossary.goals')}</li>
                   <li>{t('explain.glossary.card')}</li>
                 </ul>
-                <p className="calc__detail" data-testid="explain-pct">
-                  {t('explain.hero.pct', { available: fmt.money(budget.availableMinor), start: fmt.money(hero.startBalanceMinor), income: fmt.money(hero.incomeMinor), pct: hero.availablePct })}{' '}
-                  {t('home.hero.periodNote', { from: fmt.date(hero.start, { compact: true }), to: fmt.date(hero.end, { compact: true }) })}
-                </p>
+                {budget.availableMinor !== null && hero.availablePct !== null && (
+                  <p className="calc__detail" data-testid="explain-pct">
+                    {t('explain.hero.pct', { available: fmt.money(budget.availableMinor), start: fmt.money(hero.startBalanceMinor), income: fmt.money(hero.incomeMinor), pct: hero.availablePct })}{' '}
+                    {t('home.hero.periodNote', { from: fmt.date(hero.start, { compact: true }), to: fmt.date(hero.end, { compact: true }) })}
+                  </p>
+                )}
                 <p className="link-row">
                   <a href={href('/cambios')} data-testid="what-changed-link">
                     <Icon name="clock" size={16} /> {t('changes.link')}

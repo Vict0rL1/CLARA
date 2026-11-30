@@ -40,7 +40,7 @@ describe('Clara 2.0 §10 · colchón de seguridad en «Puedes gastar»', () => {
     expect(d.settings.safeToSpend.bufferMinor).toBe(0)
     const b = computeBudget(d, ctx.today)
     expect(b.safetyBufferMinor).toBe(0)
-    expect(b.availableMinor).toBe(b.baseMinor - b.reservedTotalMinor - b.goalsReservedMinor)
+    expect(b.availableMinor).toBe(b.baseMinor - b.reservedTotalMinor! - b.goalsReservedMinor!)
   })
 
   it('el colchón se resta del disponible y del importe por día y por semana; no toca saldos ni el gasto', () => {
@@ -48,11 +48,11 @@ describe('Clara 2.0 §10 · colchón de seguridad en «Puedes gastar»', () => {
     const before = computeBudget(d, ctx.today)
     const after = computeBudget(withBuffer(d, 15000), ctx.today)
     expect(after.safetyBufferMinor).toBe(15000)
-    expect(after.availableMinor).toBe(before.availableMinor - 15000)
+    expect(after.availableMinor).toBe(before.availableMinor! - 15000)
     // Disponible = base − pagos reservados − apartados − colchón, al céntimo.
-    expect(after.availableMinor).toBe(after.baseMinor - after.reservedTotalMinor - after.goalsReservedMinor - after.safetyBufferMinor)
+    expect(after.availableMinor).toBe(after.baseMinor - after.reservedTotalMinor! - after.goalsReservedMinor! - after.safetyBufferMinor)
     expect(after.spendableMinor).toBe(before.spendableMinor)
-    expect(after.dailyMinor).toBe(Math.floor(after.availableMinor / after.horizon!.days))
+    expect(after.dailyMinor).toBe(Math.floor(after.availableMinor! / after.horizon!.days))
     expect(after.weeklyMinor).toBeLessThan(before.weeklyMinor!)
   })
 
@@ -67,17 +67,17 @@ describe('Clara 2.0 §10 · colchón de seguridad en «Puedes gastar»', () => {
     const settings = { ...sample().settings.safeToSpend, subtractScheduled: false, subtractGoalContributions: false, bufferMinor: 2500 }
     expect(committedFor(settings, 50000, 30000)).toBe(2500)
     expect(committedFor({ ...settings, subtractScheduled: true, subtractGoalContributions: true }, 50000, 30000)).toBe(82500)
-    expect(safeToSpend(10000, committedFor(settings, 0, 0), 5).perDayMinor).toBe(1500)
+    expect(safeToSpend(10000, committedFor(settings, 0, 0)!, 5).perDayMinor).toBe(1500)
   })
 
   it('«¿Me alcanza?» dice si solo cabe usando el colchón, y sin colchón los veredictos no cambian', () => {
     const d = sample()
     const base = computeBudget(d, ctx.today).availableMinor
     const buffered = withBuffer(d, 20000)
-    expect(simulatePurchase(buffered, ctx.today, base - 10000).verdict).toBe('onlyWithBuffer')
-    expect(simulatePurchase(buffered, ctx.today, base + 10000).verdict).toBe('onlyWithGoals')
-    expect(simulatePurchase(buffered, ctx.today, base + 100000).verdict).toBe('doesNotFit')
-    expect(simulatePurchase(d, ctx.today, base + 10000).verdict).toBe('onlyWithGoals')
+    expect(simulatePurchase(buffered, ctx.today, base! - 10000).verdict).toBe('onlyWithBuffer')
+    expect(simulatePurchase(buffered, ctx.today, base! + 10000).verdict).toBe('onlyWithGoals')
+    expect(simulatePurchase(buffered, ctx.today, base! + 100000).verdict).toBe('doesNotFit')
+    expect(simulatePurchase(d, ctx.today, base! + 10000).verdict).toBe('onlyWithGoals')
   })
 
   it('se guarda con la operación de ajustes, se valida y sobrevive a una copia', () => {
@@ -131,7 +131,7 @@ describe('Clara 2.0 §10 · colchón de seguridad en «Puedes gastar»', () => {
     const d = withBuffer(sample(), 5000)
     const r = saveTransaction(d, { id: 'tx1', kind: 'expense', status: 'realized', amountMinor: 1234, date: ctx.today, accountId: 'main', categoryId: 'dining' }, ctx)
     if (!r.ok) throw new Error('tx')
-    expect(computeBudget(r.data, ctx.today).availableMinor).toBe(computeBudget(d, ctx.today).availableMinor - 1234)
+    expect(computeBudget(r.data, ctx.today).availableMinor).toBe(computeBudget(d, ctx.today).availableMinor! - 1234)
   })
 })
 
@@ -304,7 +304,7 @@ describe('Clara 2.0 §2 · tipos de cuenta (monedero, prepagada, inversión) e i
     expect(d.accounts.find((a) => a.id === 'acc-wallet')!.institution).toBe('PayPal')
     expect(d.accounts.find((a) => a.id === 'acc-prepaid')!.institution).toBeUndefined()
     // Monedero y prepagada incluidos suman su saldo; la inversión excluida no cambia «Puedes gastar».
-    expect(computeBudget(d, ctx.today).availableMinor).toBe(before.availableMinor + 50000)
+    expect(computeBudget(d, ctx.today).availableMinor).toBe(before.availableMinor! + 50000)
     expect(allAccountBalances(d).find((b) => b.account.id === 'acc-investment')!.balanceMinor).toBe(25000)
     expect(validateAppData(JSON.parse(JSON.stringify(d))).ok).toBe(true)
     const parsed = parseBackup(JSON.stringify(createBackup(d, new Date(ctx.now), '1.0.0')))

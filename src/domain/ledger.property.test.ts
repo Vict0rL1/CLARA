@@ -54,7 +54,7 @@ function measure(d: AppData): Measure {
     total: allAccountBalances(d).reduce((sum, b) => sum + b.balanceMinor, 0),
     spending: month.netSpendingMinor,
     income: month.incomeMinor,
-    available: computeBudget(d, ctx.today).availableMinor,
+    available: computeBudget(d, ctx.today).availableMinor!,
   }
 }
 

@@ -13,9 +13,12 @@
  *   - 'onlyWithGoals' Solo alcanza si usas el colchón y dinero apartado para metas.
  *   - 'doesNotFit'    Ni con el colchón ni con los apartados alcanza.
  * Sin colchón (0) los veredictos son los de siempre.
+ *
+ * Sin cifra exacta del disponible (`budget.ts`), no hay «disponible después» ni veredicto: la pantalla lo dice. Las
+ * proyecciones siguen, con su propia regla de días exactos.
  */
 import { computeBudget, type BudgetResult } from './budget'
-import { floorDiv, mulDivFloor } from './money'
+import { checkedSubMinor, checkedSumMinor, floorDiv, mulDivFloor } from './money'
 import { projectBalance, type ProjectionResult } from './projection'
 import type { AppData, LocalDate } from './types'
 
@@ -25,7 +28,8 @@ export interface AffordResult {
   priceMinor: number
   budget: BudgetResult
   verdict: AffordVerdict | null
-  availableAfterMinor: number
+  /** `null` si el disponible no tiene cifra exacta o la resta no cabe: sin veredicto. */
+  availableAfterMinor: number | null
   dailyAfterMinor: number | null
   weeklyAfterMinor: number | null
   projectionBefore: ProjectionResult
@@ -48,23 +52,27 @@ export function simulatePurchase(
 ): AffordResult {
   if (!Number.isSafeInteger(priceMinor) || priceMinor <= 0) throw new Error('El precio debe ser un entero positivo')
   const budget = computeBudget(data, today)
-  const availableAfterMinor = budget.availableMinor - priceMinor
+  const availableAfterMinor = budget.availableMinor === null ? null : checkedSubMinor(budget.availableMinor, priceMinor)
   let dailyAfterMinor: number | null = null
   let weeklyAfterMinor: number | null = null
-  if (budget.horizon && budget.weeklyDays) {
+  if (budget.horizon && budget.weeklyDays && availableAfterMinor !== null) {
     dailyAfterMinor = availableAfterMinor > 0 ? floorDiv(availableAfterMinor, budget.horizon.days) : 0
     weeklyAfterMinor = availableAfterMinor > 0 ? mulDivFloor(availableAfterMinor, budget.weeklyDays, budget.horizon.days) : 0
   }
 
   let verdict: AffordVerdict | null = null
-  if (budget.status === 'ok') {
+  if (budget.status === 'ok' && availableAfterMinor !== null && budget.availableMinor !== null && budget.goalsReservedMinor !== null) {
+    // Sumas comprobadas: con importes extremos «disponible después × 2» o «+ apartados» ya no serían exactos.
+    const withBuffer = checkedSumMinor([availableAfterMinor, budget.safetyBufferMinor])
+    const withGoals = withBuffer === null ? null : checkedSumMinor([withBuffer, budget.goalsReservedMinor])
     if (availableAfterMinor >= 0) {
-      verdict = availableAfterMinor * 2 >= budget.availableMinor ? 'fits' : 'tight'
-    } else if (budget.safetyBufferMinor > 0 && availableAfterMinor + budget.safetyBufferMinor >= 0) {
+      // «después ≥ la mitad del actual» sin multiplicar: después × 2 ≥ actual ⇔ después ≥ actual − después = precio.
+      verdict = availableAfterMinor >= priceMinor ? 'fits' : 'tight'
+    } else if (budget.safetyBufferMinor > 0 && withBuffer !== null && withBuffer >= 0) {
       verdict = 'onlyWithBuffer'
-    } else if (availableAfterMinor + budget.safetyBufferMinor + budget.goalsReservedMinor >= 0) {
+    } else if (withGoals !== null && withGoals >= 0) {
       verdict = 'onlyWithGoals'
-    } else {
+    } else if (withGoals !== null) {
       verdict = 'doesNotFit'
     }
   }
@@ -73,7 +81,7 @@ export function simulatePurchase(
   const projectionBefore = projectBalance(data, today, { dailySpendMinor })
   const projectionAfter = projectBalance(data, today, { dailySpendMinor, extraOutflowTodayMinor: priceMinor })
   const futureShortfallDate =
-    availableAfterMinor >= 0 && projectionAfter.firstNegativeDate ? projectionAfter.firstNegativeDate : null
+    availableAfterMinor !== null && availableAfterMinor >= 0 && projectionAfter.firstNegativeDate ? projectionAfter.firstNegativeDate : null
   // Sin cifra desde ese día (fuera del rango exacto): que no se haya visto un faltante solo vale hasta el día antes.
   const projectionOutOfRangeFrom = [projectionBefore.outOfRangeFrom, projectionAfter.outOfRangeFrom].filter((d): d is LocalDate => d !== null).sort()[0] ?? null
   // Último día con cifra en LAS DOS proyecciones; `null` si alguna no tiene ninguno (auditoría del 2026-11-04, F2).

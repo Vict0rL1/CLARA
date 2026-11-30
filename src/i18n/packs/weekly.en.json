@@ -44,6 +44,8 @@
   "weekly.obs.partialData": "There's only data since {date}: the comparison may not be representative.",
   "weekly.obs.upcomingPayments_one": "You have {count} payment due in the next 7 days ({total}).",
   "weekly.obs.upcomingPayments_other": "You have {count} payments due in the next 7 days ({total}).",
+  "weekly.obs.upcomingPaymentsNoFigure_one": "You have {count} payment scheduled in the next 7 days (the total doesn’t fit in an exact figure).",
+  "weekly.obs.upcomingPaymentsNoFigure_other": "You have {count} payments scheduled in the next 7 days (the total doesn’t fit in an exact figure).",
   "weekly.obs.overdueBills_one": "There is {count} overdue payment not yet recorded.",
   "weekly.obs.overdueBills_other": "There are {count} overdue payments not yet recorded.",
   "weekly.obs.spendingMore": "You spent {amount} more than in the same period last week.",

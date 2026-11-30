@@ -31,6 +31,7 @@ import { CategoryIcon } from '../components/CategoryIcon'
 import { createFormatter } from '../format'
 import { frequencyLabel, issueMessage } from '../labels'
 import { parseMoney } from '../../domain/money'
+import { moneyOrNoFigure } from '../noFigure'
 
 interface BillRow {
   key: number
@@ -489,7 +490,7 @@ export function Setup({ language, onLanguageChange }: { language: Language; onLa
           {preview && 'budget' in preview ? (
             <>
               <p className="hero__label">{preview.budget.status === 'ok' ? t('home.availableLabel') : t('home.balanceLabel')}</p>
-              <p className="hero__value">{fmt.money(preview.budget.status === 'ok' ? preview.budget.availableMinor : preview.budget.spendableMinor)}</p>
+              <p className="hero__value">{moneyOrNoFigure(fmt, t, preview.budget.status === 'ok' ? preview.budget.availableMinor : preview.budget.spendableMinor)}</p>
               {preview.budget.horizon && (
                 <p className="hero__sub">
                   {preview.budget.period
@@ -499,13 +500,13 @@ export function Setup({ language, onLanguageChange }: { language: Language; onLa
               )}
               <div className="calc">
                 <CalcRow label={t('explain.balance')} value={fmt.money(preview.budget.spendableMinor)} />
-                <CalcRow op="−" label={tn('explain.reserved', preview.budget.reservedItems.length)} value={fmt.money(preview.budget.reservedTotalMinor)} />
-                <CalcRow op="−" label={t('explain.goals')} value={fmt.money(preview.budget.goalsReservedMinor)} />
+                <CalcRow op="−" label={tn('explain.reserved', preview.budget.reservedItems.length)} value={moneyOrNoFigure(fmt, t, preview.budget.reservedTotalMinor)} />
+                <CalcRow op="−" label={t('explain.goals')} value={moneyOrNoFigure(fmt, t, preview.budget.goalsReservedMinor)} />
                 {preview.budget.safetyBufferMinor > 0 && <CalcRow op="−" label={t('explain.buffer')} value={fmt.money(preview.budget.safetyBufferMinor)} />}
-                <CalcRow op="=" label={t('explain.available')} value={fmt.money(preview.budget.availableMinor)} strong />
+                <CalcRow op="=" label={t('explain.available')} value={moneyOrNoFigure(fmt, t, preview.budget.availableMinor)} strong />
                 {preview.budget.dailyMinor !== null && <CalcRow label={t('home.daily')} value={fmt.money(preview.budget.dailyMinor)} />}
               </div>
-              {preview.budget.availableMinor + preview.budget.safetyBufferMinor < 0 && <Alert tone="warning" title={t('home.negativeTitle', { amount: fmt.money(-(preview.budget.availableMinor + preview.budget.safetyBufferMinor)) })}>{t('home.negativeText')}</Alert>}
+              {preview.budget.availableMinor !== null && preview.budget.availableMinor + preview.budget.safetyBufferMinor < 0 && <Alert tone="warning" title={t('home.negativeTitle', { amount: fmt.money(-(preview.budget.availableMinor + preview.budget.safetyBufferMinor)) })}>{t('home.negativeText')}</Alert>}
               {preview.budget.overdueIncomes.length > 0 && <Alert tone="warning" title={t('setup.summary.incomePast')} />}
               {(bills.length === 0 || provisionalIncomeNote(preview.budget)) && (
                 <Alert tone="info" title={t('setup.summary.provisionalTitle')}>
