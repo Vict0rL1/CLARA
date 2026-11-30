@@ -290,9 +290,17 @@ export async function requestFakeScreen(page: Page, screen: string): Promise<voi
   }, screen)
 }
 
-/** Como la acción ejecutada ANTES de que la web cargue: la pantalla espera a que la web la pida al arrancar. */
+/**
+ * Como la acción ejecutada ANTES de que la web cargue: la pantalla espera a que la web la pida al arrancar. Se deja en
+ * la carga SIGUIENTE (un guion de arranque que solo actúa una vez), no en la página abierta: esa página puede no haber
+ * terminado de arrancar y recogerla ella antes de recargar (pasaba 2 de cada 8 veces con la máquina cargada).
+ */
 export async function seedFakeScreen(page: Page, screen: string): Promise<void> {
-  await page.evaluate((s) => sessionStorage.setItem('fake-launch', s), screen)
+  await page.addInitScript((s) => {
+    if (sessionStorage.getItem('fake-launch-seeded') === s) return
+    sessionStorage.setItem('fake-launch-seeded', s)
+    sessionStorage.setItem('fake-launch', s)
+  }, screen)
 }
 
 /** Lo que «responde» el iPhone en la Fase 5 (dictado, Vision, IA). Se aplica a lo que venga (también tras recargar). */
