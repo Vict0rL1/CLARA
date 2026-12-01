@@ -126,8 +126,13 @@ no se haya compilado y abierto en un iPhone se dice como «sin probar».
   vencidos de Análisis y el gasto diario × días del plan ante faltante (`dailySpendTotalMinor: number | null`); cada
   palanca dice la cobertura de SU simulación (`LeverEffect.lastExactDate`) y, si el saldo real de hoy ya es negativo,
   el faltante es el de hoy al empezar (`shortfallAt: 'startOfDay'`), nunca la cifra de un cierre no calculado.
-  `computeBudget`, la revisión semanal y los pagos pendientes de un plan aún suman sin verificar (límite anotado en el
-  informe de la auditoría 2026-11-04). Cota de exactitud (`domain/exactRange.ts`):
+  `computeBudget` también (decisión 191): si los pagos reservados, los apartados o el disponible no caben,
+  `reservedTotalMinor`/`goalsReservedMinor`/`availableMinor` son `null` (sin por día ni por semana) e Inicio, «¿Me
+  alcanza?», escenarios, «¿Qué cambió?» (`noFigure`), la revisión del asistente (`availableNoFigure`), Metas y
+  Distribuir lo dicen (`common.noFigure`, `ui/noFigure.ts`); apartar para una meta del presupuesto sin cifra se rechaza
+  (`freeMoneyNoFigure`) y sin comprometido exacto (`committedFor` → `null`) no hay «seguro para gastar». Igual el total de
+  pagos de la revisión semanal (`upcomingPaymentsNoFigure`, solo el recuento) y
+  los pagos pendientes de un plan (`PlanUpcoming.totalMinor: number | null`). Cota de exactitud (`domain/exactRange.ts`):
   Σ|saldos de referencia| + Σ|importes| (movimientos y papelera) ≤ 2⁵³ − 1; guardar, marcar pagado, importar, mover
   un saldo de referencia o crear una cuenta con saldo que la pasarían se rechazan (`amountsBeyondExactRange`) y una
   copia que la pasa no se acepta: así toda suma parcial de la app es exacta (revisiones QA27).

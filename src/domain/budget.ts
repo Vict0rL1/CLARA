@@ -12,11 +12,16 @@
  * Los ingresos futuros NUNCA se suman al disponible. El día del ingreso queda
  * fuera del periodo, pero los pagos de ese mismo día sí se reservan, porque el
  * dinero puede llegar después de que se cobre el pago.
+ *
+ * Sin cifra exacta (auditoría 2026-11-04, §9 R5): lo programado no entra en la cota de exactitud
+ * (`exactRange.ts`), así que P (y A, con muchísimas metas) puede no caber en un entero exacto. Entonces P, A, el
+ * disponible, el diario y el semanal son `null` y cada pantalla dice que no hay cifra: nunca se recorta, se redondea
+ * ni se pone a cero, y la pantalla no se rompe. Antes `sumMinor` lanzaba e Inicio caía en «No se pudo abrir».
  */
 import { isBudgetAccount, oldestAnchor, spendableBalance, type AccountBalance } from './balances'
 import { addDays, daysBetween, localDateInTimeZone } from './dates'
 import { goalReserveLines, scheduleCoverage } from './reserves'
-import { floorDiv, mulDivFloor, sumMinor } from './money'
+import { checkedSumMinor, floorDiv, mulDivFloor } from './money'
 import { openItemsDetailed, openItemsUntil, planItems, type PlanItem } from './planItems'
 import { getPeriod, periodBalance, type Period, type PeriodBalance } from './periods'
 import type { AppData, Goal, LocalDate, Timestamp } from './types'
@@ -42,14 +47,17 @@ export interface BudgetResult {
   accountBalances: AccountBalance[]
   horizon: Horizon | null
   reservedItems: PlanItem[]
-  reservedTotalMinor: number
+  /** Σ pagos reservados; `null` si no cabe en un entero exacto (entonces tampoco hay disponible). */
+  reservedTotalMinor: number | null
   goalReservations: { goal: Goal; amountMinor: number; consumedMinor: number }[]
   /** Parte de cada pago reservado ya cubierta por un gasto planificado (clave = PlanItem.key). */
   coveredByGoals: Map<string, number>
-  goalsReservedMinor: number
+  /** Σ apartados de metas que descuentan del presupuesto; `null` si no cabe en un entero exacto. */
+  goalsReservedMinor: number | null
   /** Colchón de seguridad de los ajustes (Clara 2.0 §10): se resta siempre, 0 si no hay. */
   safetyBufferMinor: number
-  availableMinor: number
+  /** Disponible = base − P − A − colchón; `null` si alguna de esas sumas no cabe en un entero exacto («sin cifra exacta»). */
+  availableMinor: number | null
   dailyMinor: number | null
   weeklyMinor: number | null
   weeklyDays: number | null
@@ -118,21 +126,22 @@ export function computeBudget(data: AppData, today: LocalDate): BudgetResult {
   // Metas: reserva efectiva (lo gastado en un periodo vinculado ya la consumió).
   const lines = goalReserveLines(data)
   const goalReservations = lines.filter((l) => l.amountMinor > 0).map((l) => ({ goal: l.goal, amountMinor: l.amountMinor, consumedMinor: l.consumedMinor }))
-  const goalsReservedMinor = sumMinor(lines.map((l) => l.amountMinor))
+  const goalsReservedMinor = checkedSumMinor(lines.map((l) => l.amountMinor))
   // Un pago previsto cubierto por un gasto planificado se descuenta una sola vez.
   const coveredByGoals = scheduleCoverage(lines, reservedItems)
-  const reservedTotalMinor = sumMinor(reservedItems.map((i) => -i.budgetEffectMinor - (coveredByGoals.get(i.key) ?? 0)))
+  const reservedTotalMinor = checkedSumMinor(reservedItems.map((i) => -i.budgetEffectMinor - (coveredByGoals.get(i.key) ?? 0)))
   const overdueBills = reservedItems.filter((i) => i.state === 'overdue')
 
   // Clara 2.0 §10: el colchón que la persona quiere conservar nunca se ofrece para gastar.
   const safetyBufferMinor = Math.max(0, data.settings.safeToSpend?.bufferMinor ?? 0)
-  const availableMinor = baseMinor - reservedTotalMinor - goalsReservedMinor - safetyBufferMinor
+  const availableMinor = reservedTotalMinor === null || goalsReservedMinor === null ? null : checkedSumMinor([baseMinor, -reservedTotalMinor, -goalsReservedMinor, -safetyBufferMinor])
 
   let dailyMinor: number | null = null
   let weeklyMinor: number | null = null
   let weeklyDays: number | null = null
-  // Con reservas incompletas no se sugiere un importe por día: sería gastar sobre una cifra no revisada.
-  if (horizon && horizon.days > 0 && incompleteScheduleIds.length === 0) {
+  // Con reservas incompletas no se sugiere un importe por día: sería gastar sobre una cifra no revisada. Sin cifra
+  // exacta, tampoco.
+  if (horizon && horizon.days > 0 && incompleteScheduleIds.length === 0 && availableMinor !== null) {
     weeklyDays = Math.min(7, horizon.days)
     dailyMinor = availableMinor > 0 ? floorDiv(availableMinor, horizon.days) : 0
     weeklyMinor = availableMinor > 0 ? mulDivFloor(availableMinor, weeklyDays, horizon.days) : 0
@@ -169,7 +178,8 @@ export function computeBudget(data: AppData, today: LocalDate): BudgetResult {
     balanceDate,
     balanceAgeDays,
     isBalanceStale: balanceAgeDays !== null && balanceAgeDays >= STALE_BALANCE_DAYS,
-    goalsExceedMoney: goalsReservedMinor > 0 && baseMinor - reservedTotalMinor < goalsReservedMinor,
+    // Sin cifra exacta no se afirma: la pantalla ya dice que no hay cifra.
+    goalsExceedMoney: reservedTotalMinor !== null && goalsReservedMinor !== null && goalsReservedMinor > 0 && baseMinor - reservedTotalMinor < goalsReservedMinor,
     period,
     periodBalance: pBalance,
     baseMinor,

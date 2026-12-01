@@ -118,7 +118,7 @@ export function Projection() {
                 {comparison.map((c) => (
                   <tr key={c.scenario} className={c.firstNegativeDate ? 'is-negative' : undefined} aria-current={c.scenario === scenario ? 'true' : undefined}>
                     <th scope="row">{t(`projection.scenario.${c.scenario}` as MessageKey)}</th>
-                    <td className="num">{incomeOf(c) === null ? t('projection.noFigureCell') : fmt.money(incomeOf(c)!)}</td>
+                    <td className="num">{incomeOf(c) === null ? t('common.noFigure') : fmt.money(incomeOf(c)!)}</td>
                     <td className="num">{fmt.money(c.lowest.minor)}</td>
                     <td className="num">{c.outOfRangeFrom ? t('projection.partialCell', { date: compact(c.outOfRangeFrom) }) : fmt.money(c.endMinor)}</td>
                     <td>

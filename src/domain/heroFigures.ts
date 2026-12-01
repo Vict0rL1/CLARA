@@ -29,7 +29,8 @@ export interface HeroFigures {
   /** Base del porcentaje: saldo al empezar + ingresos del periodo. */
   baseMinor: number
   /** 0–100, entero. */
-  availablePct: number
+  /** 0–100; `null` si el disponible no tiene cifra exacta. */
+  availablePct: number | null
 }
 
 export function heroFigures(data: Pick<AppData, 'transactions'>, budget: Pick<BudgetResult, 'period' | 'spendableMinor' | 'availableMinor'>, today: LocalDate): HeroFigures {
@@ -39,6 +40,8 @@ export function heroFigures(data: Pick<AppData, 'transactions'>, budget: Pick<Bu
   const startBalanceMinor = budget.spendableMinor - (s.incomeMinor - s.netSpendingMinor)
   const baseMinor = startBalanceMinor + s.incomeMinor
   // Entre 0 y 100 sin multiplicar antes de dividir: con importes extremos «disponible × 100» ya no es exacto (QA V2, FIN-01).
-  const availablePct = baseMinor <= 0 || budget.availableMinor <= 0 ? 0 : budget.availableMinor >= baseMinor ? 100 : mulDivFloor(budget.availableMinor, 100, baseMinor)
+  // Sin cifra exacta del disponible, tampoco hay porcentaje (`null`): la pantalla no dibuja la barra.
+  const available = budget.availableMinor
+  const availablePct = available === null ? null : baseMinor <= 0 || available <= 0 ? 0 : available >= baseMinor ? 100 : mulDivFloor(available, 100, baseMinor)
   return { start, end, isBudgetPeriod: !!budget.period, incomeMinor: s.incomeMinor, expensesMinor: s.netSpendingMinor, startBalanceMinor, baseMinor, availablePct }
 }

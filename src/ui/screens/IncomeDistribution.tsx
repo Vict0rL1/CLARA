@@ -28,6 +28,7 @@ import { useFormat } from '../format'
 import { issueMessage, planItemName, transactionTitle } from '../labels'
 import { parseMoneyText } from '../moneyText'
 import { href, withQuery, type Route } from '../router'
+import { moneyOrNoFigure } from '../noFigure'
 
 const lineKey = (l: Pick<DistributionLineInput, 'kind' | 'scheduleId' | 'occurrenceDate' | 'goalId'>) =>
   l.kind === 'payment' ? `p:${l.scheduleId}:${l.occurrenceDate}` : `g:${l.goalId}`
@@ -164,8 +165,8 @@ export function IncomeDistributionScreen({ route }: { route: Route }) {
               <CalcRow op="−" label={t('distribution.already')} value={fmt.money(context.alreadyMinor)} />
               <CalcRow op="=" label={t('distribution.remaining')} value={fmt.money(context.remainingMinor)} strong />
             </div>
-            <p data-testid="dist-free">{t('distribution.free', { amount: fmt.money(context.freeMinor) })}</p>
-            {context.freeMinor < context.remainingMinor && <p className="note">{t('distribution.partlySpent', { amount: fmt.money(context.freeMinor) })}</p>}
+            <p data-testid="dist-free">{t('distribution.free', { amount: moneyOrNoFigure(fmt, t, context.freeMinor) })}</p>
+            {context.freeMinor !== null && context.freeMinor < context.remainingMinor && <p className="note">{t('distribution.partlySpent', { amount: fmt.money(context.freeMinor) })}</p>}
           </Card>
 
           {context.remainingMinor > 0 && (
@@ -272,8 +273,8 @@ export function IncomeDistributionScreen({ route }: { route: Route }) {
                 <div className="stack-sm" data-testid="dist-preview">
                   <p className="field__label">{t('distribution.previewTitle')}</p>
                   <ul className="bullets">
-                    <li>{t('distribution.previewAvailable', { before: fmt.money(preview.preview.before.availableMinor), after: fmt.money(preview.preview.after.availableMinor) })}</li>
-                    <li>{t('distribution.previewReserved', { before: fmt.money(preview.preview.before.reservedMinor), after: fmt.money(preview.preview.after.reservedMinor) })}</li>
+                    <li>{t('distribution.previewAvailable', { before: moneyOrNoFigure(fmt, t, preview.preview.before.availableMinor), after: moneyOrNoFigure(fmt, t, preview.preview.after.availableMinor) })}</li>
+                    <li>{t('distribution.previewReserved', { before: moneyOrNoFigure(fmt, t, preview.preview.before.reservedMinor), after: moneyOrNoFigure(fmt, t, preview.preview.after.reservedMinor) })}</li>
                     <li>{t('distribution.previewBalance', { amount: fmt.money(preview.preview.after.spendableMinor) })}</li>
                   </ul>
                 </div>

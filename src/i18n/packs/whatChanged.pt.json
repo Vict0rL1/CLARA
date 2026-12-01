@@ -16,6 +16,8 @@
   "changes.cutText": "Em {date} uma cópia foi restaurada ou a demonstração foi reiniciada. Estados anteriores não podem ser reconstruídos.",
   "changes.useLastCut": "Comparar desde esse momento",
   "changes.future": "Escolha uma data que não esteja no futuro.",
+  "changes.noFigureTitle": "Sem valor exato: não dá para explicar a mudança",
+  "changes.noFigureText": "Algum disponível do caminho não cabe num inteiro exato (os pagamentos programados somam demais). A Clara não reparte uma diferença que não consegue calcular ao centavo.",
   "changes.summaryTitle": "Disponível: antes e agora",
   "changes.same": "O disponível não mudou.",
   "changes.up": "O disponível subiu {amount}.",

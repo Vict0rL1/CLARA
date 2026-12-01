@@ -279,7 +279,7 @@ export function reserveForPeriod(
   return { ok: true, data: allocated.data, value: allocated.data.goals.find((g) => g.id === goalId)! }
 }
 
-/** Dinero realmente disponible hoy (no depende de lo asignado a presupuestos por periodo). */
-export function availableNow(data: AppData, today: LocalDate): number {
+/** Dinero realmente disponible hoy (no depende de lo asignado a presupuestos por periodo); `null` sin cifra exacta. */
+export function availableNow(data: AppData, today: LocalDate): number | null {
   return computeBudget(data, today).availableMinor
 }

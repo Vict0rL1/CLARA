@@ -15,7 +15,7 @@ import { upcomingItems } from './budget'
 import { addDays, daysBetween, localDateInTimeZone, minDate, weekday } from './dates'
 import { goalProgress } from './goals'
 import { periodSummary, type CategorySpending } from './insights'
-import { checkedPercentChange, checkedSubMinor, sumMinor } from './money'
+import { checkedPercentChange, checkedSubMinor, checkedSumMinor, sumMinor } from './money'
 import type { PlanItem } from './planItems'
 import type { AppData, Goal, LocalDate } from './types'
 
@@ -55,6 +55,8 @@ export type ObservationId =
   | 'noRecords'
   | 'partialData'
   | 'upcomingPayments'
+  /** Los pagos de los próximos 7 días suman más de lo que cabe en un entero exacto: se dice cuántos, sin total. */
+  | 'upcomingPaymentsNoFigure'
   | 'overdueBills'
   | 'spendingMore'
   | 'spendingLess'
@@ -147,7 +149,11 @@ export function weeklyReview(data: AppData, weekStart: LocalDate, today: LocalDa
   if (current.coverage !== 'complete') observations.push({ id: 'partialData', params: { date: since } })
   if (current.realizedCount === 0 && current.coverage !== 'none') observations.push({ id: 'noRecords', params: {} })
   const pending = upcoming.filter((i) => i.state === 'pending')
-  if (pending.length > 0) observations.push({ id: 'upcomingPayments', params: { count: pending.length, totalMinor: sumMinor(pending.map((i) => i.amountMinor)) } })
+  if (pending.length > 0) {
+    // Lo programado no entra en la cota de exactitud: su total puede no caber (auditoría 2026-11-04, §9 R5).
+    const totalMinor = checkedSumMinor(pending.map((i) => i.amountMinor))
+    observations.push(totalMinor === null ? { id: 'upcomingPaymentsNoFigure', params: { count: pending.length } } : { id: 'upcomingPayments', params: { count: pending.length, totalMinor } })
+  }
   const overdue = upcoming.filter((i) => i.state === 'overdue')
   if (overdue.length > 0) observations.push({ id: 'overdueBills', params: { count: overdue.length } })
   if (comparable && current.realizedCount > 0) {

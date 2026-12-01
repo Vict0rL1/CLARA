@@ -98,7 +98,7 @@ export function Insights() {
                   </p>
                   <div className="composition">
                     {i.because.map((b, idx) => (
-                      <CalcRow key={`${b.id}-${idx}`} op={b.op} label={t(`insights.because.${b.id}`)} value={becauseValue(b, fmt, today, t('insights.because.noFigure'))} strong={b.op === '='} />
+                      <CalcRow key={`${b.id}-${idx}`} op={b.op} label={t(`insights.because.${b.id}`)} value={becauseValue(b, fmt, today, t('common.noFigure'))} strong={b.op === '='} />
                     ))}
                   </div>
                   {/* El valor corto cabe en la fila; el porqué va aparte (revisión de la auditoría del 2026-11-04, B1). */}

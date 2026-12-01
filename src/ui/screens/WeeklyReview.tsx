@@ -246,6 +246,8 @@ function observationText(o: Observation, t: PackTranslate, tn: PackTranslatePlur
   switch (o.id) {
     case 'upcomingPayments':
       return tn('weekly.obs.upcomingPayments', Number(p.count), { total: money('totalMinor') })
+    case 'upcomingPaymentsNoFigure':
+      return tn('weekly.obs.upcomingPaymentsNoFigure', Number(p.count))
     case 'overdueBills':
       return tn('weekly.obs.overdueBills', Number(p.count))
     case 'topCategory':

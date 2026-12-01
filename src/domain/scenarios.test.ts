@@ -30,7 +30,7 @@ describe('escenarios: simulación aislada', () => {
     const base = evaluate(data, TODAY, [])
     expect(today.endMinor).toBe(base.endMinor - 30000)
     expect(later.endMinor).toBe(base.endMinor - 30000)
-    expect(today.availableMinor).toBe(base.availableMinor - 30000)
+    expect(today.availableMinor).toBe(base.availableMinor! - 30000)
     // Después del próximo ingreso: no reduce el disponible de hoy.
     expect(later.availableMinor).toBe(base.availableMinor)
     expect(today.lowest.minor).toBeLessThan(later.lowest.minor)
@@ -39,10 +39,10 @@ describe('escenarios: simulación aislada', () => {
   it('subir un pago mensual o reducir un gasto previsto', () => {
     const up = evaluate(data, TODAY, [{ type: 'scheduleAmount', scheduleId: 'rent', newAmountMinor: 70000 }])
     const base = evaluate(data, TODAY, [])
-    expect(up.availableMinor).toBe(base.availableMinor - 10000)
+    expect(up.availableMinor).toBe(base.availableMinor! - 10000)
     expect(up.endMinor).toBe(base.endMinor - 10000)
     const down = evaluate(data, TODAY, [{ type: 'scheduleAmount', scheduleId: 'rent', newAmountMinor: 50000 }])
-    expect(down.availableMinor).toBe(base.availableMinor + 10000)
+    expect(down.availableMinor).toBe(base.availableMinor! + 10000)
   })
 
   it('faltante posible cuando el saldo proyectado baja de cero', () => {
@@ -114,7 +114,7 @@ describe('escenarios: cuenta de la compra', () => {
     const base = evaluate(withSavings, TODAY, [])
     const fromSavings = evaluate(withSavings, TODAY, [{ ...buyToday, accountId: 'sav' }])
     expect(fromSavings.availableMinor).toBe(base.availableMinor)
-    expect(evaluate(withSavings, TODAY, [{ ...buyToday, accountId: 'main' }]).availableMinor).toBe(base.availableMinor - 30000)
+    expect(evaluate(withSavings, TODAY, [{ ...buyToday, accountId: 'main' }]).availableMinor).toBe(base.availableMinor! - 30000)
     expect(evaluate(withSavings, TODAY, [{ ...buyToday, accountId: 'nope' }]).invalidChanges).toEqual([0])
     const bad = saveScenario(withSavings, { id: 'x', name: 'X', changes: [{ ...buyToday, accountId: 'nope' }] }, ctx)
     expect(bad.ok ? [] : bad.issues.map((i) => i.code)).toEqual(['unknownAccount'])

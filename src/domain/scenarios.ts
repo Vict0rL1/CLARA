@@ -35,7 +35,8 @@ export interface ScenarioResult {
   /** Cuánto faltaría en el peor día (0 si nunca baja de cero). */
   shortfallMinor: number
   /** «Puedes gastar hasta tu próximo ingreso» en el escenario. */
-  availableMinor: number
+  /** `null` si el disponible no tiene cifra exacta (`budget.ts`): la tabla dice «sin cifra exacta». */
+  availableMinor: number | null
   /** Primer día en que el saldo proyectado queda por debajo de lo apartado para metas. */
   belowGoalsDate: LocalDate | null
   goalsReservedMinor: number

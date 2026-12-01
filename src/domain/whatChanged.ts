@@ -13,6 +13,9 @@
  *      lo es (p. ej. un cambio guardado fuera del historial), se muestra tal cual.
  *
  *   Diferencia total = Σ pasos + tiempo + sin explicar   (siempre, al céntimo)
+ *
+ * Si algún disponible del camino no tiene cifra exacta (sumas que no caben en un entero exacto, ver `budget.ts`), o
+ * alguna diferencia o suma de pasos tampoco cabe, no se reparte nada: `noFigure`. Nunca una explicación inexacta.
  */
 import { computeBudget, type BudgetResult } from './budget'
 import { addDays, localDateInTimeZone } from './dates'
@@ -20,7 +23,7 @@ import { applyEntries } from './history'
 import { stateBefore } from './historyRevert'
 import type { PlanItem } from './planItems'
 import type { AppData, HistoryEntry, LocalDate, Timestamp, Transaction } from './types'
-import { sumMinor } from './money'
+import { checkedSubMinor, checkedSumMinor } from './money'
 
 /** Como mucho se calculan estos pasos; si hay más entradas, se agrupan las consecutivas de la misma clase. */
 export const WHAT_CHANGED_MAX_STEPS = 40
@@ -82,6 +85,8 @@ export type WhatChangedResult =
   | { status: 'beforeHistory'; earliestDate: LocalDate; historyStartedAt: Timestamp }
   | { status: 'cut'; cutAt: Timestamp }
   | { status: 'future' }
+  /** Algún disponible o alguna diferencia del camino no cabe en un entero exacto: no se explica nada. */
+  | { status: 'noFigure' }
 
 const isTrashRestore = (entry: HistoryEntry, id: string) => entry.changes.some((c) => c.collection === 'trash' && c.id === id && c.after === null)
 
@@ -163,8 +168,15 @@ const reservedKey = (b: BudgetResult) => new Map(b.reservedItems.map((i) => [i.k
 const reservedAmount = (b: BudgetResult, i: PlanItem) => -i.budgetEffectMinor - (b.coveredByGoals.get(i.key) ?? 0)
 
 function dailyDiff(a: BudgetResult, b: BudgetResult): number | null {
-  return a.dailyMinor === null || b.dailyMinor === null ? null : b.dailyMinor - a.dailyMinor
+  return a.dailyMinor === null || b.dailyMinor === null ? null : checkedSubMinor(b.dailyMinor, a.dailyMinor)
 }
+
+/** `b − a` de dos disponibles; `null` si alguno no tiene cifra exacta o la diferencia no cabe. */
+function availableDiff(a: BudgetResult, b: BudgetResult): number | null {
+  return a.availableMinor === null || b.availableMinor === null ? null : checkedSubMinor(b.availableMinor, a.availableMinor)
+}
+
+const NO_FIGURE = { status: 'noFigure' } as const
 
 /** Avance del cálculo: pasos ya rehechos de un total conocido desde el principio. */
 export interface WhatChangedProgress {
@@ -188,6 +200,7 @@ export function* whatChangedSteps(data: AppData, today: LocalDate, point: Compar
   // Un cálculo del disponible por paso, más el inicial, el de hoy rehecho y el actual.
   const total = groups.length + 3
   const from = computeBudget(start, fromDate)
+  if (from.availableMinor === null) return NO_FIGURE
   yield { done: 1, total }
   const steps: ChangeStep[] = []
   let state = start
@@ -196,7 +209,8 @@ export function* whatChangedSteps(data: AppData, today: LocalDate, point: Compar
   for (const group of groups) {
     state = applyEntries(state, group.entries)
     const next = computeBudget(state, fromDate)
-    const deltaMinor = next.availableMinor - prev.availableMinor
+    const deltaMinor = availableDiff(prev, next)
+    if (deltaMinor === null) return NO_FIGURE
     if (deltaMinor === 0 && group.entries.length === 1) neutralEntries++
     steps.push({ category: group.category, entries: group.entries, deltaMinor, dailyDeltaMinor: dailyDiff(prev, next) })
     prev = next
@@ -206,21 +220,32 @@ export function* whatChangedSteps(data: AppData, today: LocalDate, point: Compar
   // Paso del tiempo: mismos datos, distinta fecha.
   const replayedToday = computeBudget(state, today)
   yield { done: total - 1, total }
-  const timeDelta = replayedToday.availableMinor - prev.availableMinor
+  const timeDelta = availableDiff(prev, replayedToday)
+  if (timeDelta === null) return NO_FIGURE
   const before = reservedKey(prev)
   const after = reservedKey(replayedToday)
   const entered = replayedToday.reservedItems.filter((i) => !before.has(i.key))
   const left = prev.reservedItems.filter((i) => !after.has(i.key))
-  const listed = sumMinor(left.map((i) => reservedAmount(prev, i))) - sumMinor(entered.map((i) => reservedAmount(replayedToday, i)))
-  const time: TimeEffect = { deltaMinor: timeDelta, entered, left, otherMinor: timeDelta - listed, dailyDeltaMinor: dailyDiff(prev, replayedToday) }
+  const leftMinor = checkedSumMinor(left.map((i) => reservedAmount(prev, i)))
+  const enteredMinor = checkedSumMinor(entered.map((i) => reservedAmount(replayedToday, i)))
+  const listed = leftMinor === null || enteredMinor === null ? null : checkedSubMinor(leftMinor, enteredMinor)
+  const otherMinor = listed === null ? null : checkedSubMinor(timeDelta, listed)
+  if (otherMinor === null) return NO_FIGURE
+  const time: TimeEffect = { deltaMinor: timeDelta, entered, left, otherMinor, dailyDeltaMinor: dailyDiff(prev, replayedToday) }
 
   const to = computeBudget(data, today)
-  const unexplainedMinor = to.availableMinor - replayedToday.availableMinor
+  const unexplainedMinor = availableDiff(replayedToday, to)
+  const totalMinor = availableDiff(from, to)
+  if (unexplainedMinor === null || totalMinor === null) return NO_FIGURE
 
-  const byCategory = CHANGE_CATEGORIES.map((category) => {
+  const byCategory: { category: ChangeCategory; deltaMinor: number; entries: number }[] = []
+  for (const category of CHANGE_CATEGORIES) {
     const own = steps.filter((s) => s.category === category)
-    return { category, deltaMinor: sumMinor(own.map((s) => s.deltaMinor)), entries: sumMinor(own.map((s) => s.entries.length)) }
-  }).filter((c) => c.entries > 0)
+    if (own.length === 0) continue
+    const deltaMinor = checkedSumMinor(own.map((s) => s.deltaMinor))
+    if (deltaMinor === null) return NO_FIGURE
+    byCategory.push({ category, deltaMinor, entries: own.reduce((n, s) => n + s.entries.length, 0) })
+  }
 
   const daily =
     from.dailyMinor !== null && to.dailyMinor !== null && prev.dailyMinor !== null && replayedToday.dailyMinor !== null
@@ -240,7 +265,7 @@ export function* whatChangedSteps(data: AppData, today: LocalDate, point: Compar
     toDate: today,
     from,
     to,
-    totalMinor: to.availableMinor - from.availableMinor,
+    totalMinor,
     steps,
     byCategory,
     time,

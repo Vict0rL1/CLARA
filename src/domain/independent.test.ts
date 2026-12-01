@@ -147,7 +147,7 @@ describe('5. reservas para metas y gastos planificados', () => {
     const b = computeBudget(d, TODAY)
     expect([b.reservedTotalMinor, b.goalsReservedMinor, b.availableMinor]).toEqual([5000, 35000, 60000])
     // Identidad: disponible + pagos reservados + apartados = saldo.
-    expect(b.availableMinor + b.reservedTotalMinor + b.goalsReservedMinor).toBe(b.spendableMinor)
+    expect(b.availableMinor! + b.reservedTotalMinor! + b.goalsReservedMinor!).toBe(b.spendableMinor)
   })
 })
 

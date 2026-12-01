@@ -44,6 +44,8 @@
   "weekly.obs.partialData": "Só há dados desde {date}: a comparação pode não ser representativa.",
   "weekly.obs.upcomingPayments_one": "Você tem {count} pagamento vencendo nos próximos 7 dias ({total}).",
   "weekly.obs.upcomingPayments_other": "Você tem {count} pagamentos vencendo nos próximos 7 dias ({total}).",
+  "weekly.obs.upcomingPaymentsNoFigure_one": "Você tem {count} pagamento previsto nos próximos 7 dias (o total não cabe num valor exato).",
+  "weekly.obs.upcomingPaymentsNoFigure_other": "Você tem {count} pagamentos previstos nos próximos 7 dias (o total não cabe num valor exato).",
   "weekly.obs.overdueBills_one": "Há {count} pagamento vencido ainda não registrado.",
   "weekly.obs.overdueBills_other": "Há {count} pagamentos vencidos ainda não registrados.",
   "weekly.obs.spendingMore": "Você gastou {amount} a mais que no mesmo período da semana passada.",

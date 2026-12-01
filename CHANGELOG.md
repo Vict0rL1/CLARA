@@ -171,6 +171,12 @@ Todos los cambios importantes de Clara se anotan aquí. El formato sigue
 
 ### Correcciones
 
+- **«Puedes gastar» sin cifra exacta** (30-nov, decisión 191): con pagos programados tan grandes que su suma no cabe en
+  un entero exacto, Inicio caía en «No se pudo abrir esta pantalla». Ahora dice «Sin cifra exacta» y un aviso lleva a
+  los pagos programados; «¿Me alcanza?», escenarios, «¿Qué cambió?», el asistente, Metas y Distribuir un ingreso lo
+  dicen en vez de calcular, y no se aparta dinero a una meta del presupuesto que no se puede comprobar. La revisión
+  semanal y los pagos pendientes de un plan dan el recuento sin total. La explicación lista 50 pagos reservados y
+  cuenta el resto. Con datos normales, todas las cifras son las de antes.
 - **El asistente entiende lo que escribe un dictado** (30-nov): «Café, 4,50 y Uber, 18 ayer» son dos movimientos (cada
   palabra suelta va con el importe que la sigue; antes era uno solo) y los precios dichos con palabras llevan sus
   centavos: «cuatro cincuenta», «cuatro con cincuenta», «quatro e cinquenta», «four fifty» = 4,50 (antes 54,00 o 4,00);

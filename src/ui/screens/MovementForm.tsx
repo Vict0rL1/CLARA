@@ -687,7 +687,7 @@ function MovementEditor({ route, existing, returnTo }: { route: Route; existing:
           void submit(pendingAnother.current)
         }}
       >
-        <p>{t('form.implausibleText', { available: fmt.money(Math.max(0, availableMinor)) })}</p>
+        <p>{t('form.implausibleText', { available: fmt.money(Math.max(0, availableMinor ?? 0)) })}</p>
       </ConfirmDialog>
       <form
         className="form card"

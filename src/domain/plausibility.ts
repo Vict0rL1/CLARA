@@ -9,12 +9,14 @@ export const IMPLAUSIBLE_TIMES = 20
 export const IMPLAUSIBLE_MIN_MAJOR = 1000
 
 /** Cuántas veces el disponible cabe en el importe (entero, hacia abajo); null si no hay disponible. */
-export function implausibilityRatio(amountMinor: number, availableMinor: number): number | null {
-  if (availableMinor <= 0) return null
+export function implausibilityRatio(amountMinor: number, availableMinor: number | null): number | null {
+  if (availableMinor === null || availableMinor <= 0) return null
   return floorDiv(amountMinor, availableMinor)
 }
 
-export function isImplausibleAmount(amountMinor: number, availableMinor: number, currency: string): boolean {
+/** Sin cifra exacta del disponible (`null`) no se juzga: nunca se avisa comparando con una cifra que no existe. */
+export function isImplausibleAmount(amountMinor: number, availableMinor: number | null, currency: string): boolean {
+  if (availableMinor === null) return false
   if (amountMinor < IMPLAUSIBLE_MIN_MAJOR * 10 ** currencyDigits(currency)) return false
   return amountMinor >= IMPLAUSIBLE_TIMES * Math.max(0, availableMinor)
 }

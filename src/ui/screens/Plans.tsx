@@ -528,7 +528,7 @@ export function PlanDetail({ route }: { route: Route }) {
                 ))}
               </ul>
               <p className="item__meta" data-testid="plan-upcoming-total">
-                {t('plans.upcomingTotal', { total: fmt.money(upcoming.totalMinor), remaining: fmt.money(upcoming.remainingAfterMinor) })}
+                {upcoming.totalMinor === null || upcoming.remainingAfterMinor === null ? t('plans.upcomingTotalNoFigure') : t('plans.upcomingTotal', { total: fmt.money(upcoming.totalMinor), remaining: fmt.money(upcoming.remainingAfterMinor) })}
               </p>
             </>
           )}

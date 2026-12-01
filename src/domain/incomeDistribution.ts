@@ -13,7 +13,7 @@
 import { computeBudget } from './budget'
 import { addDays } from './dates'
 import { goalPlan, goalProgress } from './goals'
-import { sumMinor } from './money'
+import { checkedSumMinor, sumMinor } from './money'
 import { allocateToGoal, type OpContext, type OpResult } from './operations'
 import { openItemsUntil, type PlanItem } from './planItems'
 import { savePlannedExpense } from './plannedExpenses'
@@ -77,7 +77,8 @@ export interface DistributionContext {
   /** Ingreso − ya repartido (nunca negativo). */
   remainingMinor: number
   /** Dinero libre hoy para apartados nuevos que sí cuestan («Puedes gastar», ≥ 0). */
-  freeMinor: number
+  /** Dinero libre (disponible, nunca negativo); `null` si el disponible no tiene cifra exacta (`budget.ts`). */
+  freeMinor: number | null
   payments: PaymentNeed[]
   goals: GoalNeed[]
 }
@@ -118,7 +119,7 @@ export function distributionContext(data: AppData, incomeTxId: string, today: Lo
     incomeMinor: income.amountMinor,
     alreadyMinor,
     remainingMinor: Math.max(0, income.amountMinor - alreadyMinor),
-    freeMinor: Math.max(0, budget.availableMinor),
+    freeMinor: budget.availableMinor === null ? null : Math.max(0, budget.availableMinor),
     payments,
     goals,
   }
@@ -146,7 +147,8 @@ export interface DistributionLineInput {
 export function proposeDistribution(c: DistributionContext, priority: DistributionPriority): DistributionLineInput[] {
   if (priority === 'manual') return []
   let pool = c.remainingMinor
-  let free = c.freeMinor
+  // Sin cifra exacta del libre no se propone nada que cueste dinero libre: solo lo ya reservado.
+  let free = c.freeMinor ?? 0
   const payments = (): DistributionLineInput[] =>
     c.payments.flatMap((p) => {
       let amount = Math.min(p.needMinor, pool)
@@ -243,16 +245,18 @@ export function applyDistribution(data: AppData, input: ApplyDistributionInput, 
   return { ok: true, data: { ...next, incomeDistributions: [...next.incomeDistributions, distribution], updatedAt: ctx.now }, value: distribution }
 }
 
+/** `availableMinor` y `reservedMinor` son `null` si no caben en un entero exacto (la pantalla dice «sin cifra exacta»). */
 export interface DistributionPreview {
-  before: { availableMinor: number; reservedMinor: number; spendableMinor: number }
-  after: { availableMinor: number; reservedMinor: number; spendableMinor: number }
+  before: { availableMinor: number | null; reservedMinor: number | null; spendableMinor: number }
+  after: { availableMinor: number | null; reservedMinor: number | null; spendableMinor: number }
 }
 
 /** Vista previa: aplica sobre una copia (nada se guarda). */
 export function previewDistribution(data: AppData, input: ApplyDistributionInput, ctx: OpContext): { ok: true; preview: DistributionPreview } | { ok: false; issues: Issue[] } {
   const summary = (d: AppData) => {
     const b = computeBudget(d, ctx.today)
-    return { availableMinor: b.availableMinor, reservedMinor: b.reservedTotalMinor + b.goalsReservedMinor, spendableMinor: b.spendableMinor }
+    const reservedMinor = b.reservedTotalMinor === null || b.goalsReservedMinor === null ? null : checkedSumMinor([b.reservedTotalMinor, b.goalsReservedMinor])
+    return { availableMinor: b.availableMinor, reservedMinor, spendableMinor: b.spendableMinor }
   }
   const r = applyDistribution(data, input, ctx)
   if (!r.ok) return r

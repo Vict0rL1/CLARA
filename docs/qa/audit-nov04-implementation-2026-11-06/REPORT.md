@@ -325,7 +325,9 @@ language-pack recovery (`auditNov02Packs`, P3 browser cases, now with JSON files
   9 008 payments of 10¹² due today (which validate, since schedules are outside the exact-range bound) throw there, and
   Home falls to its error boundary. The Analysis instance is fixed in this pass; the others change the main available
   figure and two other screens, outside this audit's findings, and are left for a dedicated pass. The zero-exact-days
-  reproduction therefore uses incomes.
+  reproduction therefore uses incomes. **Update 2026-11-30:** done in that dedicated pass (decision 191): the three
+  sums are checked, a sum that does not fit is `null` and every screen says «Sin cifra exacta»
+  (`src/domain/exactBudget.test.ts`, `tests/e2e/exact-budget.spec.ts`).
 - **200 % text on two screens outside the repo's 200 % list** (demo data, probed on `f58f5a9` and on `bf11e0f`;
   `evidence/c2-statistics/200-measures.txt`). «¿Me alcanza?» after typing a price (the before/after comparison table)
   scrolls sideways at 200 % on phones: 133 px at 412 px and 226 px at 320 px, unchanged by this pass. Statistics no
@@ -377,7 +379,8 @@ Caveats:
 1. **R11.** Two commits of the history (`220a67c`, `b743748`) do not build alone. A squash merge keeps them out of
    `main`; a merge commit keeps them, and `git bisect` must then skip them.
 2. **Pre-existing limits (§9).** These stay outside the five findings and belong in a follow-up pass:
-   - pending-payment sums in `computeBudget`, the weekly review and plans with extreme scheduled amounts;
+   - ~~pending-payment sums in `computeBudget`, the weekly review and plans with extreme scheduled amounts~~ (fixed
+     2026-11-30, decision 191);
    - 200 % text on «¿Me alcanza?», and on Statistics at 320 px;
    - the Calendar with thousands of schedules on one day;
    - the shortfall levers' cost with hundreds of incomes.

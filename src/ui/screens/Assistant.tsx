@@ -44,6 +44,7 @@ import { reviewProposals } from '../../domain/review'
 import { ProposalReviewView } from '../components/ProposalReview'
 import { moneyErrorMessage } from '../moneyText'
 import { href, useNavigateIfStillHere, withQuery, type Route } from '../router'
+import { moneyOrNoFigure } from '../noFigure'
 
 const provider = createAiProvider(import.meta.env as { VITE_AI_ENDPOINT?: string; VITE_AI_KEY?: string })
 const localProvider = new LocalProvider()
@@ -616,8 +617,8 @@ export function Assistant({ route }: { route: Route }) {
           {reviewed && (
             <p className="note" data-testid="review-summary">
               {reviewed.available && reviewed.available.afterMinor !== reviewed.available.beforeMinor
-                ? t('review.summary', { before: fmt.money(reviewed.available.beforeMinor), after: fmt.money(reviewed.available.afterMinor) })
-                : t('review.summarySame', { amount: fmt.money(reviewed.available?.beforeMinor ?? availableMinor) })}
+                ? t('review.summary', { before: fmt.money(reviewed.available.beforeMinor), after: moneyOrNoFigure(fmt, t, reviewed.available.afterMinor) })
+                : t('review.summarySame', { amount: moneyOrNoFigure(fmt, t, reviewed.available?.beforeMinor ?? availableMinor) })}
               {reviewed.counts.duplicates > 0 ? ` · ${tn('review.duplicatesCount', reviewed.counts.duplicates)}` : ''}
               {reviewed.counts.scheduleMatches > 0 ? ` · ${tn('review.scheduleCount', reviewed.counts.scheduleMatches)}` : ''}
             </p>

@@ -22,6 +22,7 @@ import { fieldError, issueMessage, otherIssues } from '../labels'
 import { href, type Route, useNavigateIfStillHere } from '../router'
 import { PlannedExpenseCard, PlannedExpenseForm } from './PlannedExpenses'
 import { ColorPicker, IconPicker } from '../components/categoryPickers'
+import { moneyOrNoFigure } from '../noFigure'
 
 export function Goals() {
   const { t, tn } = useT()
@@ -31,7 +32,8 @@ export function Goals() {
   const budget = useMemo(() => computeBudget(data, today), [data, today])
   const incomeDates = useMemo(() => scheduledIncomeItems(data, today, addDays(today, 3 * 365)).filter((i) => i.state === 'pending').map((i) => i.date), [data, today])
   const [dialog, setDialog] = useState<{ goal: Goal; mode: 'add' | 'release' } | null>(null)
-  const free = Math.max(0, budget.availableMinor)
+  // Sin cifra exacta del disponible no hay «libre» que mostrar (`null`).
+  const free = budget.availableMinor === null ? null : Math.max(0, budget.availableMinor)
   const goals = data.goals.filter((g) => g.kind !== 'expense')
   const planned = data.goals.filter((g) => g.kind === 'expense' && g.plan)
 
@@ -49,7 +51,7 @@ export function Goals() {
       <Card>
         <p className="stat__label">{t('goals.freeLabel')}</p>
         <p className="stat__value" data-testid="free-to-allocate">
-          {fmt.money(free)}
+          {moneyOrNoFigure(fmt, t, free)}
         </p>
         <Why short={t('goals.freeShort')}>{t('goals.freeHint')}</Why>
       </Card>

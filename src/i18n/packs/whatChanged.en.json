@@ -16,6 +16,8 @@
   "changes.cutText": "On {date} a backup was restored or the demo was reset. Earlier states cannot be rebuilt.",
   "changes.useLastCut": "Compare from that moment",
   "changes.future": "Choose a date that is not in the future.",
+  "changes.noFigureTitle": "No exact figure: the change can’t be explained",
+  "changes.noFigureText": "Some amount available along the way doesn’t fit in an exact whole number (scheduled payments add up to too much). Clara doesn’t split a difference it can’t compute to the cent.",
   "changes.summaryTitle": "Available: then and now",
   "changes.same": "Available did not change.",
   "changes.up": "Available went up {amount}.",

@@ -12,6 +12,7 @@ import { HorizonPicker } from '../dialogs'
 import { useFormat } from '../format'
 import { planItemName } from '../labels'
 import { href, withQuery } from '../router'
+import { moneyOrNoFigure } from '../noFigure'
 
 const VERDICT: Record<AffordVerdict, { tone: 'good' | 'warning' | 'critical'; icon: IconName }> = {
   fits: { tone: 'good', icon: 'checkCircle' },
@@ -73,6 +74,17 @@ export function Afford() {
           </Card>
         )}
 
+        {/* Sin cifra exacta del disponible no hay veredicto: se dice, nunca se calcula con una cifra inexacta. */}
+        {result && budget && budget.status === 'ok' && budget.availableMinor === null && (
+          <Card>
+            <div data-testid="afford-no-figure">
+              <Alert tone="warning" title={t('afford.noFigure')}>
+                {t('home.noFigure.text')}
+              </Alert>
+            </div>
+          </Card>
+        )}
+
         {result && budget && result.verdict && budget.horizon && (
           <>
             <Card className={`verdict verdict--${VERDICT[result.verdict].tone}`}>
@@ -85,8 +97,8 @@ export function Afford() {
               <p>
                 {t(`afford.verdictText.${result.verdict}`, {
                   price: fmt.money(result.priceMinor),
-                  after: fmt.money(result.availableAfterMinor),
-                  shortage: fmt.money(Math.max(0, -result.availableAfterMinor)),
+                  after: moneyOrNoFigure(fmt, t, result.availableAfterMinor),
+                  shortage: moneyOrNoFigure(fmt, t, result.availableAfterMinor === null ? null : Math.max(0, -result.availableAfterMinor)),
                   date: fmt.date(budget.horizon.endDate),
                 })}
               </p>
@@ -125,8 +137,8 @@ export function Afford() {
                 <tbody>
                   <tr>
                     <th scope="row">{t('afford.rowAvailable')}</th>
-                    <td>{fmt.money(budget.availableMinor)}</td>
-                    <td data-testid="available-after">{fmt.money(result.availableAfterMinor)}</td>
+                    <td>{moneyOrNoFigure(fmt, t, budget.availableMinor)}</td>
+                    <td data-testid="available-after">{moneyOrNoFigure(fmt, t, result.availableAfterMinor)}</td>
                   </tr>
                   <tr>
                     <th scope="row">{t('afford.rowDaily')}</th>
@@ -172,22 +184,22 @@ export function Afford() {
               </h2>
               <div className="calc">
                 <CalcRow label={t('explain.balance')} value={fmt.money(budget.spendableMinor)} />
-                <CalcRow op="−" label={tn('explain.reserved', budget.reservedItems.length)} value={fmt.money(budget.reservedTotalMinor)} />
+                <CalcRow op="−" label={tn('explain.reserved', budget.reservedItems.length)} value={moneyOrNoFigure(fmt, t, budget.reservedTotalMinor)} />
                 {budget.reservedItems.map((i) => (
                   <p className="calc__detail" key={i.key}>
                     {planItemName(i, t)} · {fmt.date(i.date, { compact: true, today })} · {fmt.money(-i.budgetEffectMinor)}
                   </p>
                 ))}
-                <CalcRow op="−" label={t('explain.goals')} value={fmt.money(budget.goalsReservedMinor)} />
+                <CalcRow op="−" label={t('explain.goals')} value={moneyOrNoFigure(fmt, t, budget.goalsReservedMinor)} />
                 {budget.goalReservations.map((g) => (
                   <p className="calc__detail" key={g.goal.id}>
                     {g.goal.name} · {fmt.money(g.amountMinor)}
                   </p>
                 ))}
                 {budget.safetyBufferMinor > 0 && <CalcRow op="−" label={t('explain.buffer')} value={fmt.money(budget.safetyBufferMinor)} />}
-                <CalcRow op="=" label={t('explain.available')} value={fmt.money(budget.availableMinor)} strong />
+                <CalcRow op="=" label={t('explain.available')} value={moneyOrNoFigure(fmt, t, budget.availableMinor)} strong />
                 <CalcRow op="−" label={t('afford.thisPurchase')} value={fmt.money(result.priceMinor)} />
-                <CalcRow op="=" label={t('afford.availableAfter')} value={fmt.money(result.availableAfterMinor)} strong />
+                <CalcRow op="=" label={t('afford.availableAfter')} value={moneyOrNoFigure(fmt, t, result.availableAfterMinor)} strong />
               </div>
               <ul className="bullets">
                 <li>{budget.period ? t('explain.period.days', { from: fmt.date(budget.period.start, { compact: true }), to: fmt.date(budget.period.end, { compact: true }), days: tn('home.periodDays', budget.period.daysLeft) }) : t(budget.horizon.source === 'income' ? 'explain.incomeDayExcluded' : 'explain.fallbackHorizon', { date: fmt.date(budget.horizon.endDate) })}</li>

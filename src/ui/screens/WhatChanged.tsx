@@ -22,6 +22,7 @@ import { useFormat } from '../format'
 import { planItemName } from '../labels'
 import { href, type Route } from '../router'
 import { describeChange, type Line } from '../historyText'
+import { moneyOrNoFigure } from '../noFigure'
 
 type Choice = 'today' | 'yesterday' | 'week' | 'month' | 'historyStart' | 'lastCut' | 'custom'
 
@@ -167,6 +168,13 @@ function WhatChangedBody({ route, texts, packLanguage }: { route: Route; texts: 
         </Alert>
       )}
       {r?.status === 'future' && <Alert tone="info" title={t('changes.future')} />}
+      {r?.status === 'noFigure' && (
+        <div data-testid="changes-no-figure">
+          <Alert tone="warning" title={t('changes.noFigureTitle')}>
+            {t('changes.noFigureText')}
+          </Alert>
+        </div>
+      )}
 
       {r?.status === 'ok' && (
         <>
@@ -178,7 +186,7 @@ function WhatChangedBody({ route, texts, packLanguage }: { route: Route; texts: 
               {r.totalMinor === 0 ? t('changes.same') : t(r.totalMinor > 0 ? 'changes.up' : 'changes.down', { amount: fmt.money(Math.abs(r.totalMinor)) })}
             </p>
             <div className="calc" data-testid="changes-calc">
-              <CalcRow label={r.fromAt ? t('changes.availableAt', { date: fmt.timestamp(r.fromAt) }) : t('changes.availableOn', { date: fmt.date(r.fromDate) })} value={fmt.money(r.from.availableMinor)} />
+              <CalcRow label={r.fromAt ? t('changes.availableAt', { date: fmt.timestamp(r.fromAt) }) : t('changes.availableOn', { date: fmt.date(r.fromDate) })} value={moneyOrNoFigure(fmt, t, r.from.availableMinor)} />
               {r.byCategory
                 .filter((c) => c.deltaMinor !== 0)
                 .map((c) => (
@@ -186,7 +194,7 @@ function WhatChangedBody({ route, texts, packLanguage }: { route: Route; texts: 
                 ))}
               {r.time.deltaMinor !== 0 && <CalcRow op={r.time.deltaMinor < 0 ? '−' : '+'} label={t('changes.time')} value={fmt.money(Math.abs(r.time.deltaMinor))} />}
               {r.unexplainedMinor !== 0 && <CalcRow op={r.unexplainedMinor < 0 ? '−' : '+'} label={t('changes.unexplained')} value={fmt.money(Math.abs(r.unexplainedMinor))} />}
-              <CalcRow op="=" label={t('changes.availableToday')} value={fmt.money(r.to.availableMinor)} strong />
+              <CalcRow op="=" label={t('changes.availableToday')} value={moneyOrNoFigure(fmt, t, r.to.availableMinor)} strong />
             </div>
             {r.unexplainedMinor === 0 ? (
               <p className="note note--icon">
