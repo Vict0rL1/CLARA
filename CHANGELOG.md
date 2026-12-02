@@ -171,6 +171,8 @@ Todos los cambios importantes de Clara se anotan aquí. El formato sigue
 
 ### Correcciones
 
+- **Dependencias de la herramienta de iPhone** (1 y 2-dic): `cross-spawn` 7.1.2, `glob` 14.0.7 y `tar` 8 forzado bajo
+  `@capacitor/cli` por avisos de seguridad nuevos que bloqueaban la publicación (decisión 192). Nada de esto llega a la app.
 - **«Puedes gastar» sin cifra exacta** (30-nov, decisión 191): con pagos programados tan grandes que su suma no cabe en
   un entero exacto, Inicio caía en «No se pudo abrir esta pantalla». Ahora dice «Sin cifra exacta» y un aviso lleva a
   los pagos programados; «¿Me alcanza?», escenarios, «¿Qué cambió?», el asistente, Metas y Distribuir un ingreso lo
